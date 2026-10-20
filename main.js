@@ -190,6 +190,104 @@
     svg.appendChild(rc.line(x2, y2, x2 - L * Math.cos(a + .45), y2 - L * Math.sin(a + .45), o));
   }
 
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  var HAND = "Caveat, 'Long Cang', cursive";
+
+  /* Each figure is a static rough.js sketch plus, unless the viewer prefers reduced motion,
+     a live overlay. live[id] is a per-frame function driven by one shared rAF loop that runs
+     only while that figure is on screen. */
+  var live = {};
+
+  // Ring all-reduce: every rank passes one chunk to its neighbour per step;
+  // p-1 reduce-scatter steps, then p-1 all-gather steps.
+  var ringT0 = 0;
+  function ringLive(g, geo, ink, red, pencil) {
+    var P = geo.pts.length, total = 2 * (P - 1), STEP = 1100, HOLD = 1800, dots = [], i;
+    for (i = 0; i < P; i++) dots.push(el("circle", { r: 4.5, fill: red, opacity: 0 }, g));
+    var l1 = el("text", { x: geo.cx, y: geo.cy - 1, "text-anchor": "middle", "font-family": HAND, "font-size": 19, fill: red }, g);
+    var l2 = el("text", { x: geo.cx, y: geo.cy + 19, "text-anchor": "middle", "font-family": HAND, "font-size": 17, fill: pencil }, g);
+    function along(a, b, t) {
+      var dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy), s0 = geo.r + 4, s1 = d - geo.r - 5;
+      var k = (s0 + (s1 - s0) * t) / d;
+      return [a[0] + dx * k, a[1] + dy * k];
+    }
+    return function (now) {
+      if (!ringT0) ringT0 = now;
+      var t = (now - ringT0) % (total * STEP + HOLD), s = Math.floor(t / STEP), zh = lang() === "zh";
+      if (s >= total) {
+        dots.forEach(function (d) { d.setAttribute("opacity", 0); });
+        l1.textContent = zh ? "完成 ✓" : "done ✓";
+        l1.setAttribute("fill", red);
+        l2.textContent = "2(p−1)/p · n";
+        return;
+      }
+      var rs = s < P - 1, u = (t % STEP) / STEP;
+      var e = u < .1 ? 0 : u > .8 ? 1 : (u - .1) / .7;
+      e = e * e * (3 - 2 * e);
+      for (i = 0; i < P; i++) {
+        var q = along(geo.pts[i], geo.pts[(i + 1) % P], e);
+        dots[i].setAttribute("cx", q[0].toFixed(1));
+        dots[i].setAttribute("cy", q[1].toFixed(1));
+        dots[i].setAttribute("fill", rs ? red : ink);
+        dots[i].setAttribute("opacity", u > .9 ? (1 - (u - .9) * 10).toFixed(2) : "1");
+      }
+      l1.textContent = rs ? "reduce-scatter" : "all-gather";
+      l1.setAttribute("fill", rs ? red : ink);
+      var k = rs ? s + 1 : s - P + 2;
+      l2.textContent = zh ? "第 " + k + "/" + (P - 1) + " 步" : "step " + k + "/" + (P - 1);
+    };
+  }
+
+  // Catmull-Rom point at t in [0,1] along a polyline
+  function spline(pts, t) {
+    var n = pts.length - 1, f = Math.min(t, .9999) * n, i = Math.floor(f), u = f - i;
+    var p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, n)];
+    function c(k) {
+      return .5 * (2 * p1[k] + (-p0[k] + p2[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u +
+        (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u * u * u);
+    }
+    return [c(0), c(1)];
+  }
+
+  // Mirror-descent iterates x_0, x_1, ... walking toward the vertex with shrinking steps.
+  var simT0 = 0;
+  function simplexLive(g, path, red) {
+    var N = 11, STEP = 420, HOLD = 1500, dots = [];
+    for (var k = 0; k <= N; k++) {
+      var q = spline(path, 1 - Math.pow(1 - k / N, 2));
+      dots.push(el("circle", { cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: 3.2, fill: red, opacity: 0 }, g));
+    }
+    var lab = el("text", { "font-family": HAND, "font-size": 20, fill: red }, g);
+    var base = el("tspan", {}, lab), sub = el("tspan", { "font-size": 13, dy: 4 }, lab);
+    base.textContent = "x";
+    return function (now) {
+      if (!simT0) simT0 = now;
+      var t = (now - simT0) % ((N + 1) * STEP + HOLD), k = Math.min(N, Math.floor(t / STEP));
+      dots.forEach(function (d, j) { d.setAttribute("opacity", j < k ? ".45" : j === k ? "1" : "0"); });
+      lab.setAttribute("x", (+dots[k].getAttribute("cx") + 8).toFixed(1));
+      lab.setAttribute("y", (+dots[k].getAttribute("cy") + 4).toFixed(1));
+      sub.textContent = k;
+    };
+  }
+
+  // "now" on the number line, pulsing.
+  function nowMarker(g, x, Y, red) {
+    var pulse = el("circle", { cx: x, cy: Y, r: 6, fill: "none", stroke: red, "stroke-width": 1.4 }, g);
+    el("circle", { cx: x, cy: Y, r: 3.5, fill: red }, g);
+    var t = el("text", { x: x, y: Y - 13, "text-anchor": "middle", "font-family": HAND, "font-size": 18, fill: red }, g);
+    t.textContent = lang() === "zh" ? "现在" : "now";
+    return function (now) {
+      var ph = (now % 1600) / 1600;
+      pulse.setAttribute("r", (5 + 9 * ph).toFixed(1));
+      pulse.setAttribute("opacity", (1 - ph).toFixed(2));
+    };
+  }
+
   function drawRing(svg) {
     var rc = rough.svg(svg), ink = css("--ink"), red = css("--red");
     var o = { stroke: ink, roughness: 1.3, strokeWidth: 1.4, seed: 7 };
@@ -208,7 +306,8 @@
       svg.appendChild(rc.line(sx, sy, ex, ey, ro));
       arrowHead(rc, svg, sx, sy, ex, ey, ro);
     });
-    label(svg, cx, cy + 7, "n/p", 22, red);
+    if (reduceMotion) label(svg, cx, cy + 7, "n/p", 22, red);
+    else live["fig-ring"] = ringLive(el("g", { "class": "live" }, svg), { pts: pts, r: r, cx: cx, cy: cy }, ink, red, css("--pencil"));
   }
 
   function drawSimplex(svg) {
@@ -219,12 +318,16 @@
     label(svg, B[0] + 10, B[1] + 20, "e2", 21, pencil);
     label(svg, C[0], C[1] - 8, "e3", 21, pencil);
     var path = [[70, 180], [95, 150], [118, 128], [128, 98], [131, 68], [131, 50]];
-    var o = { stroke: red, roughness: 0.9, strokeWidth: 1.6, seed: 5 };
+    var o = { stroke: red, roughness: 0.9, strokeWidth: 1.2, seed: 5 };
     svg.appendChild(rc.curve(path, o));
     arrowHead(rc, svg, 131, 62, 131, 48, o);
-    svg.appendChild(rc.circle(70, 180, 7, { fill: red, fillStyle: "solid", stroke: red, roughness: .6, seed: 2 }));
-    label(svg, 58, 172, "x0", 20, red, "end");
-    label(svg, 146, 118, "x(t)", 20, red, "start");
+    if (reduceMotion) {
+      svg.appendChild(rc.circle(70, 180, 7, { fill: red, fillStyle: "solid", stroke: red, roughness: .6, seed: 2 }));
+      label(svg, 58, 172, "x0", 20, red, "end");
+      label(svg, 146, 118, "x(t)", 20, red, "start");
+    } else {
+      live["fig-simplex"] = simplexLive(el("g", { "class": "live" }, svg), path, red);
+    }
   }
 
   function drawLine(svg) {
@@ -251,18 +354,77 @@
     span(2020.7, 2025.5, 34, "MSU · Ph.D.", ink);
     span(2024.35, 2024.95, 70, "LANL", pencil);
     span(2025.6, 2027, 100, "Huawei →", red, true);
+    var d = new Date(), yr = Math.min(y1, d.getFullYear() + (d.getMonth() + (d.getDate() - 1) / 31) / 12);
+    var tick = nowMarker(el("g", { "class": "live" }, svg), X(yr), Y, red);
+    if (!reduceMotion) live["fig-line"] = tick;
   }
 
+  /* ---------------- sketch-in + live loop ---------------- */
   var FIGS = { "fig-ring": drawRing, "fig-simplex": drawSimplex, "fig-line": drawLine };
+  var revealed = {}, onScreen = {}, rafId = 0;
+
+  function strokes(svg) { return svg.querySelectorAll("g:not(.live) path"); }
+  function prepSketch(svg) {
+    strokes(svg).forEach(function (p) {
+      var L = p.getTotalLength ? Math.ceil(p.getTotalLength()) : 0;
+      p.style.strokeDasharray = L;
+      p.style.strokeDashoffset = L;
+    });
+    svg.querySelectorAll(":scope > text, g.live").forEach(function (t) { t.style.opacity = 0; });
+  }
+  function playSketch(svg) {
+    var ps = strokes(svg);
+    ps.forEach(function (p, i) {
+      p.style.transition = "stroke-dashoffset .55s ease " + (i * 16) + "ms";
+      p.style.strokeDashoffset = 0;
+    });
+    svg.querySelectorAll(":scope > text, g.live").forEach(function (t) {
+      t.style.transition = "opacity .5s ease " + (ps.length * 16) + "ms";
+      t.style.opacity = 1;
+    });
+  }
+
+  function loop(now) {
+    rafId = 0;
+    var any = false;
+    Object.keys(live).forEach(function (id) {
+      if (live[id] && onScreen[id]) { live[id](now); any = true; }
+    });
+    if (any && !document.hidden) rafId = requestAnimationFrame(loop);
+  }
+  function kick() { if (!rafId && !reduceMotion && !document.hidden) rafId = requestAnimationFrame(loop); }
+
   function drawFigures() {
     if (!window.rough) return;
     Object.keys(FIGS).forEach(function (id) {
       var svg = document.getElementById(id);
       if (!svg) return;
       svg.innerHTML = "";
+      live[id] = null;
       FIGS[id](svg);
+      if (!reduceMotion && !revealed[id]) prepSketch(svg);
     });
+    kick();
   }
+
+  var figIO = "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var id = e.target.id;
+      onScreen[id] = e.isIntersecting;
+      if (e.isIntersecting && !revealed[id]) {
+        revealed[id] = true;
+        if (!reduceMotion) playSketch(e.target);
+      }
+    });
+    kick();
+  }, { threshold: .25 }) : null;
+  Object.keys(FIGS).forEach(function (id) {
+    var svg = document.getElementById(id);
+    if (!svg) return;
+    if (figIO) figIO.observe(svg);
+    else { revealed[id] = true; onScreen[id] = true; }
+  });
+  document.addEventListener("visibilitychange", kick);
 
   /* ---------------- pen annotations (rough-notation) ---------------- */
   var anns = [];
@@ -310,19 +472,10 @@
     drawFigures();
     var ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     ready.then(function () { drawFigures(); annotate(); });
-    langListeners.push(function () { annotate(); });
+    langListeners.push(function () { drawFigures(); annotate(); });
     themeListeners.push(function () { drawFigures(); refreshAnnotations(); });
     var rt;
     window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(refreshAnnotations, 200); });
   }
 
-  /* ---------------- visitors: hide the section only if the widget failed to load ----------------
-     (the globe itself stays hidden until it is scrolled fully into view, by design) */
-  (function () {
-    var sec = document.getElementById("visitors");
-    if (!sec) return;
-    setTimeout(function () {
-      if (!sec.querySelector(".mmvst_outer")) sec.hidden = true;
-    }, 15000);
-  })();
 })();

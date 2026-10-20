@@ -8,10 +8,8 @@
   <meta property="og:title" content="Bowen Su">
   <meta property="og:description" content="AI infra research engineer · applied mathematician">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23fbf8f1'/><text x='10' y='46' font-family='Georgia,serif' font-style='italic' font-size='40' fill='%23c0392b'>∑</text></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Long+Cang&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="style.css">
   <script>
     (function () {
@@ -70,8 +68,8 @@
         <p class="en">
           I am an AI Infra Research Engineer at <span class="mark" data-a="highlight">Huawei Technologies</span>, working on efficient
           large-model training and inference on large-scale accelerator clusters. I received my Ph.D. in Applied Mathematics from
-          <span class="mark" data-a="circle">Michigan State University</span> in 2025, and spent 2024 as a research graduate student at
-          Los Alamos National Laboratory.
+          Michigan State University in 2025, and spent 2024 as a research graduate student at
+          <span class="mark" data-a="circle">Los Alamos National Laboratory</span>.
         </p>
         <p class="en">
           During my Ph.D. I worked on low-rank and tensor methods, control and optimization, and signal processing, imaging and
@@ -81,7 +79,7 @@
         </p>
         <p class="zh">
           我目前是<span class="mark" data-a="highlight">华为技术有限公司</span>的 AI Infra 研究工程师，致力于在大规模加速器集群上实现大模型的高效训练与推理。
-          2025 年我在<span class="mark" data-a="circle">密歇根州立大学</span>获得应用数学博士学位，2024 年曾在洛斯阿拉莫斯国家实验室担任研究生研究员。
+          2025 年我在密歇根州立大学获得应用数学博士学位，2024 年曾在<span class="mark" data-a="circle">洛斯阿拉莫斯国家实验室</span>担任研究生研究员。
         </p>
         <p class="zh">
           博士期间，我的研究方向是低秩与张量方法、控制与优化，以及信号处理、成像与统计。贯穿其中的，是我最喜欢的一类问题：把清晰的数学结构——低秩、稀疏、优化器的几何——转化为能在<span class="mark" data-a="underline">真实硬件</span>上跑得更快、更稳的算法。如今我把这套工具用在 AI 基础设施上。
@@ -259,15 +257,6 @@
       <div></div>
     </section>
 
-    <!-- §7 visitors -->
-    <section class="row" id="visitors">
-      <div class="num">§7</div>
-      <div>
-        <h2><span class="en">Who drops by</span><span class="zh">谁来过</span></h2>
-        <div class="visitors-map" id="visitors-map"><script type="text/javascript" id="mmvst_globe" src="https://mapmyvisitors.com/globe.js?d=Ooq9fya2UH9uG_Famu4XaxCBnKGIwGiEboMdpehIg50"></script></div>
-      </div>
-      <div class="note pencil"><span class="en">scroll the globe fully into view to spin it</span><span class="zh">地球完整出现在屏幕里时才会转起来</span></div>
-    </section>
   </main>
 
   <footer class="row">
@@ -291,10 +280,10 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/katex/auto-render.min.js"></script>
+<script src="vendor/js/rough.js"></script>
+<script src="vendor/js/rough-notation.iife.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

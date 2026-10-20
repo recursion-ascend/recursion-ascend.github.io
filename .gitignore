@@ -1,0 +1,10 @@
+# macOS Finder metadata
+.DS_Store
+
+# Python caches from tools/
+__pycache__/
+*.pyc
+
+# editor settings
+.vscode/
+.idea/
