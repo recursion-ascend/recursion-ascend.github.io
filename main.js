@@ -207,8 +207,7 @@
   // p-1 reduce-scatter steps, then p-1 all-gather steps.
   var ringT0 = 0;
   function ringLive(g, geo, ink, red, pencil) {
-    var P = geo.pts.length, total = 2 * (P - 1), STEP = 1100, HOLD = 1800, dots = [], i;
-    for (i = 0; i < P; i++) dots.push(el("circle", { r: 4.5, fill: red, opacity: 0 }, g));
+    var P = geo.pts.length, total = 2 * (P - 1), STEP = 1100, HOLD = 1800, dot = el("circle", { r: 6, fill: red }, g);
     var l1 = el("text", { x: geo.cx, y: geo.cy - 1, "text-anchor": "middle", "font-family": HAND, "font-size": 19, fill: red }, g);
     var l2 = el("text", { x: geo.cx, y: geo.cy + 19, "text-anchor": "middle", "font-family": HAND, "font-size": 17, fill: pencil }, g);
     function along(a, b, t) {
@@ -220,24 +219,21 @@
       if (!ringT0) ringT0 = now;
       var t = (now - ringT0) % (total * STEP + HOLD), s = Math.floor(t / STEP), zh = lang() === "zh";
       if (s >= total) {
-        dots.forEach(function (d) { d.setAttribute("opacity", 0); });
+        dot.setAttribute("opacity", 0);
         l1.textContent = zh ? "完成 ✓" : "done ✓";
         l1.setAttribute("fill", red);
-        l2.textContent = "2(p−1)/p · n";
+        l2.textContent = zh ? "共 14 步" : "14 steps";
         return;
       }
       var rs = s < P - 1, u = (t % STEP) / STEP;
       var e = u < .1 ? 0 : u > .8 ? 1 : (u - .1) / .7;
       e = e * e * (3 - 2 * e);
-      for (i = 0; i < P; i++) {
-        var q = along(geo.pts[i], geo.pts[(i + 1) % P], e);
-        dots[i].setAttribute("cx", q[0].toFixed(1));
-        dots[i].setAttribute("cy", q[1].toFixed(1));
-        dots[i].setAttribute("fill", rs ? red : ink);
-        dots[i].setAttribute("opacity", u > .9 ? (1 - (u - .9) * 10).toFixed(2) : "1");
-      }
-      l1.textContent = rs ? "reduce-scatter" : "all-gather";
-      l1.setAttribute("fill", rs ? red : ink);
+      // Follow one chunk through both phases, starting at rank 0.
+      var q = along(geo.pts[s % P], geo.pts[(s + 1) % P], e);
+      dot.setAttribute("cx", q[0]);
+      dot.setAttribute("cy", q[1]);
+      dot.setAttribute("opacity", 1);
+      l1.textContent = rs ? (zh ? "归约分散" : "Reduce-scatter") : (zh ? "全收集" : "All-gather");
       var k = rs ? s + 1 : s - P + 2;
       l2.textContent = zh ? "第 " + k + "/" + (P - 1) + " 步" : "step " + k + "/" + (P - 1);
     };
@@ -290,8 +286,8 @@
 
   function drawRing(svg) {
     var rc = rough.svg(svg), ink = css("--ink"), red = css("--red");
-    var o = { stroke: ink, roughness: 1.3, strokeWidth: 1.4, seed: 7 };
-    var p = 8, cx = 130, cy = 128, R = 92, r = 17, pts = [];
+    var o = { stroke: ink, roughness: .55, strokeWidth: 1.6, seed: 7 };
+    var p = 8, cx = 130, cy = 128, R = 105, r = 18, pts = [];
     for (var i = 0; i < p; i++) {
       var a = -Math.PI / 2 + i * 2 * Math.PI / p;
       pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
@@ -302,11 +298,11 @@
       var n = pts[(i + 1) % p], dx = n[0] - q[0], dy = n[1] - q[1], d = Math.hypot(dx, dy);
       var sx = q[0] + dx / d * (r + 4), sy = q[1] + dy / d * (r + 4);
       var ex = n[0] - dx / d * (r + 5), ey = n[1] - dy / d * (r + 5);
-      var ro = { stroke: red, roughness: 1.1, strokeWidth: 1.3, seed: 11 + i };
+      var ro = { stroke: css("--pencil"), roughness: .35, strokeWidth: 1.5, seed: 11 + i };
       svg.appendChild(rc.line(sx, sy, ex, ey, ro));
       arrowHead(rc, svg, sx, sy, ex, ey, ro);
     });
-    if (reduceMotion) label(svg, cx, cy + 7, "n/p", 22, red);
+    if (reduceMotion) label(svg, cx, cy + 7, "Ring AllReduce", 22, red);
     else live["fig-ring"] = ringLive(el("g", { "class": "live" }, svg), { pts: pts, r: r, cx: cx, cy: cy }, ink, red, css("--pencil"));
   }
 
