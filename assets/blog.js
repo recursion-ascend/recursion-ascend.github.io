@@ -122,14 +122,20 @@
     S.onLang(function () { renderHead(); renderPager(); });
 
     window.MD.fetchText("blog/posts/" + post.slug + ".md").then(function (md) {
-      minutes = window.MD.readingMinutes(md);
-      renderHead();
-      window.MD.render(md, postEl);
+      var versions = md.split("<!-- lang:zh -->");
+      function renderBody() {
+        var body = S.lang() === "zh" && versions[1] ? versions[1] : versions[0];
+        minutes = window.MD.readingMinutes(body);
+        renderHead();
+        window.MD.render(body, postEl);
+        window.MD.toc(postEl, document.getElementById("toc"));
+      }
+      renderBody();
+      if (versions.length > 1) S.onLang(renderBody);
       if (window.location.hash) {
         var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
         if (target) target.scrollIntoView();
       }
-      window.MD.toc(postEl, document.getElementById("toc"));
     }).catch(function () {
       state.hidden = false;
       state.innerHTML = MSG.notFound;

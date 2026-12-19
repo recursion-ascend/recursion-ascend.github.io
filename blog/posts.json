@@ -1,11 +1,11 @@
 [
   {
-    "slug": "hello-world",
-    "title": "Hello, World: How This Blog Works",
-    "title_zh": "Hello, World：这个博客怎么写",
-    "date": "2026-09-26",
-    "tags": ["meta"],
-    "summary": "A template post showing Markdown, math, code and tables — and how to add a new post.",
-    "summary_zh": "示例文章：演示 Markdown、公式、代码与表格，以及如何新增一篇文章。"
+    "slug": "ring-allreduce",
+    "title": "Ring AllReduce: A Communication Cost Analysis",
+    "title_zh": "环形 AllReduce 的通信代价分析",
+    "date": "2026-12-19",
+    "tags": ["HPC", "AllReduce"],
+    "summary": "Trace one chunk around the ring to see how message size and latency shape communication time.",
+    "summary_zh": "跟着一块数据绕环一周，看看消息大小和延迟如何影响通信时间。"
   }
 ]

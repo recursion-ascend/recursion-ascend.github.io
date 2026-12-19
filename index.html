@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bowen Su — notebook</title>
-  <meta name="description" content="Bowen Su — AI Infra Research Engineer at Huawei. Ph.D. in Applied Mathematics, Michigan State University. Large-scale AI systems, collective communication, computational mathematics.">
+  <meta name="description" content="Bowen Su — AI Infra Research Engineer at Huawei. Ph.D. in Applied Mathematics, Michigan State University. Communication–computation overlap in MoE systems and accelerator kernel optimization.">
   <meta property="og:title" content="Bowen Su">
-  <meta property="og:description" content="AI infra research engineer · applied mathematician">
+  <meta property="og:description" content="Communication–computation overlap in MoE systems · Accelerator kernel optimization">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23fbf8f1'/><text x='10' y='46' font-family='Georgia,serif' font-style='italic' font-size='40' fill='%23c0392b'>∑</text></svg>">
   <link rel="stylesheet" href="vendor/fonts/fonts.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
@@ -52,6 +52,10 @@
         <span class="zh">华为 AI Infra 研究工程师 · 应用数学博士（密歇根州立大学）</span>
       </p>
       <p class="tagline">
+        <a href="mailto:subowen@msu.edu">subowen@msu.edu</a><button class="copy copy-email" type="button"><span class="en">(copy)</span><span class="zh">（复制）</span></button>
+        · <a href="https://github.com/recursion-ascend">GitHub</a>
+      </p>
+      <p class="tagline">
         <span class="en">I turn mathematics into <span class="mark" data-a="strike">theorems</span> faster systems.</span>
         <span class="zh">把数学变成<span class="mark" data-a="strike">定理</span>更快的系统。</span>
       </p>
@@ -66,23 +70,16 @@
       <div>
         <h2><span class="en">Who</span><span class="zh">我是谁</span></h2>
         <p class="en">
-          I am an AI Infra Research Engineer at <span class="mark" data-a="highlight">Huawei Technologies</span>, working on efficient
-          large-model training and inference on large-scale accelerator clusters. I received my Ph.D. in Applied Mathematics from
-          Michigan State University in 2025, and spent 2024 as a research graduate student at
-          <span class="mark" data-a="circle">Los Alamos National Laboratory</span>.
+          At <span class="mark" data-a="highlight">Huawei</span>, I design algorithms that overlap communication and computation in mixture-of-experts (MoE) systems. I also optimize accelerator kernels.
         </p>
         <p class="en">
-          During my Ph.D. I worked on low-rank and tensor methods, control and optimization, and signal processing, imaging and
-          statistics. Across all of it, I like problems where a clean mathematical structure — low rank, sparsity, the geometry of an
-          optimizer — can be turned into an algorithm that runs faster and more reliably on <span class="mark" data-a="underline">real hardware</span>;
-          today I bring that toolkit to AI infrastructure.
+          I earned my Ph.D. in Applied Mathematics at Michigan State University in 2025. In 2024, I was a research graduate student at <span class="mark" data-a="circle">Los Alamos National Laboratory</span>.
         </p>
         <p class="zh">
-          我目前是<span class="mark" data-a="highlight">华为技术有限公司</span>的 AI Infra 研究工程师，致力于在大规模加速器集群上实现大模型的高效训练与推理。
-          2025 年我在密歇根州立大学获得应用数学博士学位，2024 年曾在<span class="mark" data-a="circle">洛斯阿拉莫斯国家实验室</span>担任研究生研究员。
+          我在<span class="mark" data-a="highlight">华为</span>研究混合专家（MoE）系统中的通信与计算重叠算法，同时从事加速器算子优化。
         </p>
         <p class="zh">
-          博士期间，我的研究方向是低秩与张量方法、控制与优化，以及信号处理、成像与统计。贯穿其中的，是我最喜欢的一类问题：把清晰的数学结构——低秩、稀疏、优化器的几何——转化为能在<span class="mark" data-a="underline">真实硬件</span>上跑得更快、更稳的算法。如今我把这套工具用在 AI 基础设施上。
+          我于 2025 年获得密歇根州立大学应用数学博士学位，2024 年曾在<span class="mark" data-a="circle">洛斯阿拉莫斯国家实验室</span>担任研究生研究员。
         </p>
       </div>
       <div class="note pencil"><span class="en">p.s. I also take photos → §6</span><span class="zh">附：我也拍照 → §6</span></div>
@@ -92,27 +89,12 @@
     <section class="row" id="problem">
       <div class="num"><span class="en">Pr. 1</span><span class="zh">例 1</span></div>
       <div>
-        <h2><span class="en">How long does all-reduce take?</span><span class="zh">all-reduce 要多久？</span></h2>
-        <p class="given">
-          <span class="en">Given $p$ accelerators, a buffer of $n$ bytes on each, per-message latency $\alpha$ and link bandwidth $\beta$ — sum the buffers so that every accelerator ends up with the result.</span>
-          <span class="zh">设有 $p$ 个加速器，每个上有 $n$ 字节的数据，单次通信延迟为 $\alpha$，链路带宽为 $\beta$。要把所有数据求和，并让每个加速器都拿到结果。</span>
-        </p>
-        <div class="step"><span class="k">(i)</span><div>
-          <span class="en">Arrange them in a ring and cut each buffer into $p$ chunks of $n/p$ bytes.</span>
-          <span class="zh">把它们连成一个环，每份数据切成 $p$ 块，每块 $n/p$ 字节。</span></div></div>
-        <div class="step"><span class="k">(ii)</span><div>
-          <span class="en">Reduce-scatter: $p-1$ steps; each rank sends one chunk and adds the one it receives.</span>
-          <span class="zh">Reduce-scatter：共 $p-1$ 步，每步每个节点发出一块、并累加收到的一块。</span>
-          $$T_{\mathrm{RS}} = (p-1)\Big(\alpha + \frac{n}{p\,\beta}\Big)$$</div></div>
-        <div class="step"><span class="k">(iii)</span><div>
-          <span class="en">All-gather: another $p-1$ steps to circulate the finished chunks — same cost.</span>
-          <span class="zh">All-gather：再用 $p-1$ 步把归约好的块传遍整个环，代价相同。</span></div></div>
-        <div class="result mark" data-a="box">$$T_{\mathrm{ring}} = 2(p-1)\,\alpha \;+\; \frac{2(p-1)}{p}\cdot\frac{n}{\beta}$$</div>
+        <h2><span class="en">Ring AllReduce</span><span class="zh">环形 AllReduce</span></h2>
         <p>
-          <span class="en">As $p\to\infty$ the bandwidth term tends to <span class="mark" data-a="circle">$2n/\beta$</span>: it does not grow with $p$. The latency term does — which is why small messages prefer tree-like schedules such as recursive halving-doubling.</span>
-          <span class="zh">当 $p\to\infty$ 时，带宽项趋于 <span class="mark" data-a="circle">$2n/\beta$</span>，不随 $p$ 增长；延迟项却会线性增长——所以小消息更适合递归减半/倍增这类树形算法。</span>
+          <span class="en">A simple analysis of communication cost under the α–β model.</span>
+          <span class="zh">用 α–β 模型简析环形 AllReduce 的通信代价。</span>
         </p>
-        <p class="qed">∎</p>
+        <a class="more-link" href="blog/post.html?p=ring-allreduce"><span class="en">Read the derivation →</span><span class="zh">查看完整推导 →</span></a>
       </div>
       <div class="fig">
         <svg id="fig-ring" viewBox="0 0 260 260" role="img" aria-label="Hand-drawn ring of 8 ranks"></svg>
@@ -130,11 +112,10 @@
           <div>
             <h3 class="sub"><span class="en">now — Huawei</span><span class="zh">现在 · 华为</span></h3>
             <ul class="todo">
-              <li><span class="it"><span class="en">Efficient LLM systems</span><span class="zh">大模型高效系统</span></span>
-                <small><span class="en">Training and serving large models on accelerator clusters: inference engines, mixture-of-experts, and overlapping communication with computation.</span><span class="zh">面向加速器集群的大模型训练与推理：推理引擎、混合专家模型（MoE），以及通信与计算的重叠优化。</span></small></li>
-              <li><span class="it"><span class="en">HPC &amp; collective communication</span><span class="zh">高性能计算与集合通信</span></span>
-                <small><span class="en">Collective algorithms that exploit workload structure — e.g. sparsity-aware AllReduce for irregular scientific workloads.</span><span class="zh">利用负载结构设计集合通信算法，例如面向不规则科学计算负载的稀疏感知 AllReduce。</span></small>
-                <a class="more" href="#papers" data-goto-filter="systems">→ <span class="n"></span> <span class="en">paper</span><span class="zh">篇论文</span></a></li>
+              <li><span class="it"><span class="en">Communication–computation overlap in MoE systems</span><span class="zh">MoE 系统中的通信与计算重叠</span></span>
+                <small><span class="en">I design algorithms that overlap token transfers across accelerators with expert computation to reduce time spent waiting for data.</span><span class="zh">设计算法，让跨加速器的 token 传输与专家计算同时进行，减少等待数据的时间。</span></small></li>
+              <li><span class="it"><span class="en">Accelerator kernel optimization</span><span class="zh">加速器算子优化</span></span>
+                <small><span class="en">I optimize how kernels move data and schedule computation to make better use of accelerator hardware.</span><span class="zh">优化算子内部的数据搬运与计算调度，提高加速器的硬件利用率。</span></small></li>
             </ul>
           </div>
           <div>
@@ -142,13 +123,13 @@
             <ul class="todo">
               <li class="done"><span class="it"><span class="en">Low-rank &amp; tensor methods</span><span class="zh">低秩与张量方法</span></span>
                 <small><span class="en">CUR and pseudoskeleton decompositions, matrix and tensor completion under structured sampling, low-rank structure in neural networks.</span><span class="zh">CUR 与伪骨架分解、结构化采样下的矩阵与张量补全，以及神经网络中的低秩结构。</span></small>
-                <a class="more" href="#papers" data-goto-filter="lowrank">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
+                <a class="more" href="#papers" data-topic-count="lowrank">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
               <li class="done"><span class="it"><span class="en">Control &amp; optimization</span><span class="zh">控制与优化</span></span>
                 <small><span class="en">Sample complexity of output-feedback and distributionally robust LQG control, sparse system identification, the mirror-descent geometry of preference alignment.</span><span class="zh">输出反馈与分布鲁棒 LQG 控制的样本复杂度、稀疏系统辨识，以及偏好对齐的镜像下降几何。</span></small>
-                <a class="more" href="#papers" data-goto-filter="control">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
+                <a class="more" href="#papers" data-topic-count="control">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
               <li class="done"><span class="it"><span class="en">Signal, imaging &amp; statistics</span><span class="zh">信号、成像与统计</span></span>
                 <small><span class="en">Sparse-view CT reconstruction, RIS-aided beamforming, spectrum sharing, recovery thresholds for sparse discriminant analysis.</span><span class="zh">稀疏视角 CT 重建、RIS 辅助波束成形、频谱共享，以及稀疏判别分析的恢复阈值。</span></small>
-                <a class="more" href="#papers" data-goto-filter="signal">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
+                <a class="more" href="#papers" data-topic-count="signal">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
             </ul>
           </div>
         </div>
@@ -171,10 +152,6 @@
           <button type="button" class="active" data-filter="all"><span class="en">all</span><span class="zh">全部</span><sup></sup></button>
           <button type="button" data-filter="published"><span class="en">published</span><span class="zh">已发表</span><sup></sup></button>
           <button type="button" data-filter="review"><span class="en">under review</span><span class="zh">在审</span><sup></sup></button>
-          <button type="button" data-filter="systems"><span class="en">systems</span><span class="zh">系统</span><sup></sup></button>
-          <button type="button" data-filter="lowrank"><span class="en">low-rank</span><span class="zh">低秩</span><sup></sup></button>
-          <button type="button" data-filter="control"><span class="en">control</span><span class="zh">控制</span><sup></sup></button>
-          <button type="button" data-filter="signal"><span class="en">signal</span><span class="zh">信号</span><sup></sup></button>
         </div>
         <ol class="refs">
           <li class="bib-item" data-status="published" data-topic="control"><span class="n">[1]</span><div><b>B. Su</b>. <span class="t">Geometric perspectives on preference alignment: from replicator dynamics to mirror descent.</span> IEEE Control Systems Letters, 2026.<span class="stamp">accepted</span></div></li>
@@ -183,7 +160,7 @@
           <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[4]</span><div><b>B. Su</b>. <span class="t">A scalable binary CUR low-rank approximation algorithm.</span> IEEE International Conference on Big Data Computing Service and Machine Learning Applications (BigDataService), 2025.<span class="stamp">published</span></div></li>
           <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[5]</span><div>H. Cai, L. Huang, C. Kundu, <b>B. Su</b>. <span class="t">On the robustness of cross-concentrated sampling for matrix completion.</span> Conference on Information Sciences and Systems (CISS), 2024.<span class="stamp">published</span></div></li>
         </ol>
-        <p class="refs-group" data-group="review"><span class="en">— drafts on my desk (preprints &amp; under review) —</span><span class="zh">—— 桌上的草稿（预印本与在审）——</span></p>
+        <p class="refs-group" data-group="review"><span class="en">Under review</span><span class="zh">在审</span></p>
         <ol class="refs">
           <li class="bib-item" data-status="review" data-topic="lowrank"><span class="n">[6]</span><div><b>B. Su</b>, J. You, H. Cai, L. Huang. <span class="t">Guaranteed sampling flexibility for low-tubal-rank tensor completion.</span> <a href="https://arxiv.org/abs/2406.11092">arXiv:2406.11092</a></div></li>
           <li class="bib-item" data-status="review" data-topic="systems"><span class="n">[7]</span><div><b>B. Su</b>. <span class="t">Sparsity-aware Rabenseifner AllReduce for irregular scientific workloads.</span><span class="pencil-tag">under review</span></div></li>

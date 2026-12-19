@@ -99,9 +99,11 @@
       heads.forEach(function (h, i) { if (h.getBoundingClientRect().top < line) cur = i; });
       links.forEach(function (a, i) { a.classList.toggle("active", i === cur); });
     }
-    window.addEventListener("scroll", function () {
+    if (tocEl.onTocScroll) window.removeEventListener("scroll", tocEl.onTocScroll);
+    tocEl.onTocScroll = function () {
       if (!tick) { tick = true; requestAnimationFrame(spy); }
-    }, { passive: true });
+    };
+    window.addEventListener("scroll", tocEl.onTocScroll, { passive: true });
     spy();
   }
 

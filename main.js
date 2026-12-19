@@ -117,7 +117,7 @@
   var emptyMsg = document.querySelector("#papers .empty");
   var filterBtns = document.querySelectorAll("[data-filter]");
   function matches(it, f) {
-    return f === "all" || it.getAttribute("data-status") === f || it.getAttribute("data-topic") === f;
+    return f === "all" || it.getAttribute("data-status") === f;
   }
   function applyFilter(f) {
     if (!items.length) return;
@@ -137,13 +137,13 @@
     b.querySelector("sup").textContent = items.filter(function (it) { return matches(it, f); }).length;
     b.addEventListener("click", function () { applyFilter(f); });
   });
-  document.querySelectorAll("[data-goto-filter]").forEach(function (a) {
-    var f = a.getAttribute("data-goto-filter");
-    var n = items.filter(function (it) { return matches(it, f); }).length;
+  document.querySelectorAll("[data-topic-count]").forEach(function (a) {
+    var topic = a.getAttribute("data-topic-count");
+    var n = items.filter(function (it) { return it.getAttribute("data-topic") === topic; }).length;
     a.querySelector(".n").textContent = n;
     var en = a.querySelector(".en");
     if (en) en.textContent = n === 1 ? "paper" : "papers";
-    a.addEventListener("click", function () { applyFilter(f); });
+    a.addEventListener("click", function () { applyFilter("all"); });
   });
 
   /* ---------------- home: latest notes + taped-in photos ---------------- */
