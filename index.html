@@ -85,24 +85,6 @@
       <div class="note pencil"><span class="en">p.s. I also take photos → §6</span><span class="zh">附：我也拍照 → §6</span></div>
     </section>
 
-    <!-- Problem 1 -->
-    <section class="row" id="problem">
-      <div class="num"><span class="en">Pr. 1</span><span class="zh">例 1</span></div>
-      <div>
-        <h2><span class="en">Ring AllReduce</span><span class="zh">环形 AllReduce</span></h2>
-        <p>
-          <span class="en">A simple analysis of communication cost under the α–β model.</span>
-          <span class="zh">用 α–β 模型简析环形 AllReduce 的通信代价。</span>
-        </p>
-        <a class="more-link" href="blog/post.html?p=ring-allreduce"><span class="en">Read the derivation →</span><span class="zh">查看完整推导 →</span></a>
-      </div>
-      <div class="fig">
-        <svg id="fig-ring" viewBox="0 0 260 260" role="img" aria-label="Hand-drawn ring of 8 ranks"></svg>
-        <div class="fig-cap"><span class="en">ring, p = 8</span><span class="zh">环，p = 8</span></div>
-        <div class="note"><span class="en">bandwidth-optimal ↑</span><span class="zh">带宽最优 ↑</span></div>
-      </div>
-    </section>
-
     <!-- §2 research -->
     <section class="row" id="research">
       <div class="num">§2</div>
@@ -112,34 +94,26 @@
           <div>
             <h3 class="sub"><span class="en">now — Huawei</span><span class="zh">现在 · 华为</span></h3>
             <ul class="todo">
-              <li><span class="it"><span class="en">Communication–computation overlap in MoE systems</span><span class="zh">MoE 系统中的通信与计算重叠</span></span>
-                <small><span class="en">I design algorithms that overlap token transfers across accelerators with expert computation to reduce time spent waiting for data.</span><span class="zh">设计算法，让跨加速器的 token 传输与专家计算同时进行，减少等待数据的时间。</span></small></li>
-              <li><span class="it"><span class="en">Accelerator kernel optimization</span><span class="zh">加速器算子优化</span></span>
-                <small><span class="en">I optimize how kernels move data and schedule computation to make better use of accelerator hardware.</span><span class="zh">优化算子内部的数据搬运与计算调度，提高加速器的硬件利用率。</span></small></li>
+              <li><span class="it"><span class="en">Communication–computation overlap in MoE systems</span><span class="zh">MoE 系统中的通信与计算重叠</span></span></li>
+              <li><span class="it"><span class="en">Accelerator kernel optimization</span><span class="zh">加速器算子优化</span></span></li>
             </ul>
           </div>
           <div>
             <h3 class="sub"><span class="en">Ph.D. — Michigan State</span><span class="zh">博士 · 密歇根州立大学</span></h3>
             <ul class="todo">
               <li class="done"><span class="it"><span class="en">Low-rank &amp; tensor methods</span><span class="zh">低秩与张量方法</span></span>
-                <small><span class="en">CUR and pseudoskeleton decompositions, matrix and tensor completion under structured sampling, low-rank structure in neural networks.</span><span class="zh">CUR 与伪骨架分解、结构化采样下的矩阵与张量补全，以及神经网络中的低秩结构。</span></small>
                 <a class="more" href="#papers" data-topic-count="lowrank">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
               <li class="done"><span class="it"><span class="en">Control &amp; optimization</span><span class="zh">控制与优化</span></span>
-                <small><span class="en">Sample complexity of output-feedback and distributionally robust LQG control, sparse system identification, the mirror-descent geometry of preference alignment.</span><span class="zh">输出反馈与分布鲁棒 LQG 控制的样本复杂度、稀疏系统辨识，以及偏好对齐的镜像下降几何。</span></small>
                 <a class="more" href="#papers" data-topic-count="control">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
               <li class="done"><span class="it"><span class="en">Signal, imaging &amp; statistics</span><span class="zh">信号、成像与统计</span></span>
-                <small><span class="en">Sparse-view CT reconstruction, RIS-aided beamforming, spectrum sharing, recovery thresholds for sparse discriminant analysis.</span><span class="zh">稀疏视角 CT 重建、RIS 辅助波束成形、频谱共享，以及稀疏判别分析的恢复阈值。</span></small>
                 <a class="more" href="#papers" data-topic-count="signal">→ <span class="n"></span> <span class="en">papers</span><span class="zh">篇论文</span></a></li>
             </ul>
           </div>
         </div>
       </div>
       <div class="fig">
-        <svg id="fig-simplex" viewBox="0 0 260 230" role="img" aria-label="Hand-drawn simplex with a trajectory"></svg>
-        <div class="fig-cap">
-          <span class="en">preference alignment = mirror descent on the simplex [1]</span>
-          <span class="zh">偏好对齐 = 单纯形上的镜像下降 [1]</span>
-        </div>
+        <svg id="fig-ring" viewBox="0 0 260 260" role="img" aria-label="Hand-drawn ring of 8 ranks"></svg>
+        <div class="fig-cap"><span class="en">Ring AllReduce, p = 8</span><span class="zh">环形 AllReduce，p = 8</span></div>
       </div>
     </section>
 
