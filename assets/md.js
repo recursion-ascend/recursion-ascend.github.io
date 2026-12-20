@@ -91,13 +91,26 @@
       return '<li class="lvl-' + h.tagName.charAt(1) + '"><a href="#' + h.id + '">' + window.Site.esc(h.textContent) + "</a></li>";
     }).join("");
     var links = ol.querySelectorAll("a");
+    var parent = 0;
+    var groups = heads.map(function (h, i) {
+      if (h.tagName === "H2") parent = i;
+      return parent;
+    });
+    var previous = -1;
     var tick = false;
     function spy() {
       tick = false;
       var cur = 0;
       var line = Math.max(140, window.innerHeight * 0.3);
       heads.forEach(function (h, i) { if (h.getBoundingClientRect().top < line) cur = i; });
-      links.forEach(function (a, i) { a.classList.toggle("active", i === cur); });
+      if (previous === cur) return;
+      previous = cur;
+      links.forEach(function (a, i) {
+        a.classList.toggle("active", i === cur);
+        a.parentElement.hidden = heads[i].tagName === "H3" && groups[i] !== groups[cur];
+      });
+      var offset = links[cur].getBoundingClientRect().top - tocEl.getBoundingClientRect().top;
+      if (offset < 0 || offset > tocEl.clientHeight - 52) tocEl.scrollTop += offset - 80;
     }
     if (tocEl.onTocScroll) window.removeEventListener("scroll", tocEl.onTocScroll);
     tocEl.onTocScroll = function () {

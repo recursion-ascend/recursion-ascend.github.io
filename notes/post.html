@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23fbf8f1'/><text x='10' y='46' font-family='Georgia,serif' font-style='italic' font-size='40' fill='%23c0392b'>∑</text></svg>">
   <link rel="stylesheet" href="../vendor/fonts/fonts.css">
   <link rel="stylesheet" href="../vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../style.css?v=20261221a">
   <script>
     (function () {
       var d = document.documentElement;
@@ -24,7 +24,7 @@
     })();
   </script>
 </head>
-<body>
+<body class="reading">
 <div class="sheet">
 
   <div class="row">
@@ -73,13 +73,22 @@
   </footer>
 </div>
 
+<dialog id="diagram-view" aria-label="查看插图 / Diagram viewer">
+  <div class="zoom-controls">
+    <button type="button" data-scale="0.8" aria-label="缩小 / Zoom out">−</button>
+    <button type="button" data-scale="1" aria-label="适应窗口 / Fit">Fit</button>
+    <button type="button" data-scale="1.25" aria-label="放大 / Zoom in">+</button>
+    <button type="button" data-close aria-label="关闭 / Close">×</button>
+  </div>
+  <div class="pan"><img alt="" draggable="false"></div>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="../vendor/js/marked.min.js"></script>
 <script src="../vendor/katex/katex.min.js"></script>
 <script src="../vendor/js/marked-katex.umd.js"></script>
 <script src="../vendor/js/highlight.min.js"></script>
 <script src="../main.js"></script>
-<script src="../assets/md.js"></script>
-<script src="../assets/blog.js"></script>
+<script src="../assets/md.js?v=20261221a"></script>
+<script src="../assets/blog.js?v=20261221a"></script>
 </body>
 </html>

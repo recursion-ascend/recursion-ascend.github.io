@@ -142,3 +142,45 @@
     });
   }
 })();
+
+// Keep the original SVG link as a fallback for browsers without dialogs.
+(function () {
+  var viewer = document.getElementById("diagram-view");
+  if (!viewer || !viewer.showModal) return;
+  var pane = viewer.querySelector(".pan"), img = pane.querySelector("img");
+  var zoom = 1, drag, source;
+  function fit(factor) {
+    zoom = factor === 1 ? 1 : Math.max(1, Math.min(5, zoom * factor));
+    var w = Math.min(pane.clientWidth, pane.clientHeight * source.naturalWidth / source.naturalHeight);
+    img.style.width = Math.floor(w * zoom) + "px";
+    pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2;
+    pane.scrollTop = (pane.scrollHeight - pane.clientHeight) / 2;
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest(".paper-diagram");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    source = a.querySelector("img");
+    if (!source.naturalWidth) return;
+    e.preventDefault();
+    img.src = source.src;
+    img.alt = source.alt;
+    viewer.showModal();
+    fit(1);
+    if (pane.clientWidth < 600) fit(1.6);
+  });
+  viewer.onclick = function (e) {
+    if (e.target === viewer || e.target.hasAttribute("data-close")) viewer.close();
+    if (e.target.dataset.scale) fit(Number(e.target.dataset.scale));
+  };
+  pane.onpointerdown = function (e) {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    drag = [e.clientX + pane.scrollLeft, e.clientY + pane.scrollTop];
+    pane.setPointerCapture(e.pointerId);
+  };
+  pane.onpointermove = function (e) {
+    if (!drag) return;
+    pane.scrollTo(drag[0] - e.clientX, drag[1] - e.clientY);
+  };
+  pane.onlostpointercapture = function () { drag = null; };
+  window.addEventListener("resize", function () { if (viewer.open) fit(1); });
+})();

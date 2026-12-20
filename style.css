@@ -405,3 +405,32 @@ html[data-lang="zh"] .motto { font: 23px/1.5 var(--hand-zh); }
 .paper-diagram { display: block; background: #fff; padding: 10px; }
 .paper-diagram img { display: block; margin: auto; max-height: 640px; width: 100%; object-fit: contain; }
 .prose p:has(.paper-diagram) + p { text-align: center; font-size: 15px; color: var(--ink-2); }
+
+.reading { --grid: color-mix(in srgb, var(--ink) 3%, transparent); }
+.reading .sheet { max-width: 1190px; }
+@media (min-width: 981px) {
+  .reading .row { grid-template-columns: 70px minmax(0,760px) minmax(196px,1fr); }
+}
+.reading .prose { line-height: 1.78; }
+.reading .prose :is(h2,h3), .reading .prose blockquote { font-family: inherit; font-style: normal; }
+.reading .prose h2 { font-size: clamp(23px,3vw,29px); }
+.reading .prose h3 { font-size: 21px; font-weight: 600; }
+.reading .prose blockquote { background: color-mix(in srgb,var(--ink) 4%,transparent); padding: 14px 18px; }
+.reading .prose blockquote strong { color: var(--red); }
+.flow-steps { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; margin: 20px auto; font: 500 16px/1.6 system-ui,sans-serif; }
+.flow-steps span + span::before { content: "→"; margin-right: 12px; color: var(--red); }
+.reading .paper-diagram { background: #fbf8f1; cursor: zoom-in; max-width: 640px; margin: 28px auto 0; }
+.reading .paper-diagram img { height: auto; }
+body:has(#diagram-view[open]) { overflow: hidden; }
+#diagram-view { width: 94vw; max-width: 1200px; padding: 0; background: #fbf8f1; color: #1f2a44; border: none; border-radius: 8px; }
+#diagram-view::backdrop { background: #111827cc; }
+.zoom-controls { display: flex; justify-content: center; gap: 14px; }
+.zoom-controls button { min-width: 44px; height: 48px; font: 20px system-ui; }
+.zoom-controls button:hover { color: #ac392f; }
+.pan { height: 78vh; height: 78dvh; overflow: auto; display: flex; cursor: grab; overscroll-behavior: contain; }
+.pan:active { cursor: grabbing; }
+.pan img { flex: none; max-width: none; margin: auto; }
+@media (max-width: 480px) {
+  .reading .katex-display { font-size: clamp(12px, 4vw, 16px); }
+  .reading .paper-diagram { padding: 0; }
+}
