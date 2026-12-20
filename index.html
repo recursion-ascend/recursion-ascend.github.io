@@ -47,8 +47,8 @@
     <div>
       <h1>Bowen Su</h1>
       <p class="tagline">
-        <span class="en">AI infra research engineer at Huawei · applied mathematician (Ph.D., MSU)</span>
-        <span class="zh">华为 AI Infra 研究工程师 · 应用数学博士（密歇根州立大学）</span>
+        <span class="en">Research Engineer at Huawei · Ph.D. in Applied Mathematics</span>
+        <span class="zh">华为研究工程师 · 应用数学博士</span>
       </p>
       <p class="tagline">
         <a href="mailto:subowen@msu.edu">subowen@msu.edu</a><button class="copy copy-email" type="button"><span class="en">(copy)</span><span class="zh">（复制）</span></button>
@@ -90,11 +90,11 @@
         <h3 class="sub"><span class="en">Now — Huawei</span><span class="zh">现在 · 华为</span></h3>
         <div class="work-pair">
           <figure class="fig">
-            <figcaption><span class="it"><span class="en">Communication–Computation Overlap Algorithms with a Focus on MoE Systems</span><span class="zh">通信与计算重叠算法，重点关注 MoE 系统</span></span></figcaption>
+            <figcaption><span class="it"><span class="en">Communication–Computation Overlap for MoE Systems</span><span class="zh">MoE 系统中的通信与计算重叠</span></span></figcaption>
             <svg id="fig-moe" viewBox="0 0 420 245" role="img" aria-label="MoE dispatch, expert computation and combine with and without overlap"></svg>
           </figure>
           <figure class="fig">
-            <figcaption><span class="it"><span class="en">High-Performance Communication Systems for AI Training</span><span class="zh">面向 AI 训练的高性能通信系统</span></span></figcaption>
+            <figcaption><span class="it"><span class="en">High-Performance Communication for AI Training</span><span class="zh">面向 AI 训练的高性能通信</span></span></figcaption>
             <svg id="fig-ring" viewBox="0 0 260 260" role="img" aria-label="Hand-drawn ring of 8 ranks"></svg>
           </figure>
         </div>
@@ -104,37 +104,38 @@
     <!-- §3 papers -->
     <section class="row" id="papers">
       <div class="num">§3</div>
-      <div>
+      <div class="wide">
         <h2><span class="en">Papers</span><span class="zh">论文</span></h2>
         <div class="filters" role="toolbar" aria-label="Filter papers">
           <button type="button" class="active" data-filter="all"><span class="en">all</span><span class="zh">全部</span><sup></sup></button>
           <button type="button" data-filter="published"><span class="en">published</span><span class="zh">已发表</span><sup></sup></button>
           <button type="button" data-filter="review"><span class="en">under review</span><span class="zh">在审</span><sup></sup></button>
         </div>
+        <h3 class="refs-group" data-group="published"><span class="en">Published</span><span class="zh">已发表</span></h3>
+        <div class="fig">
+          <svg id="fig-simplex" viewBox="0 0 260 230" role="img" aria-label="Mirror descent on the simplex"></svg>
+          <div class="fig-cap"><span class="en">Mirror descent on the simplex [1]</span><span class="zh">单纯形上的镜像下降 [1]</span></div>
+        </div>
         <ol class="refs">
-          <li class="bib-item" data-status="published" data-topic="control"><span class="n">[1]</span><div><b>B. Su</b>. <span class="t">Geometric perspectives on preference alignment: from replicator dynamics to mirror descent.</span> IEEE Control Systems Letters, 2026.<span class="stamp">accepted</span></div></li>
-          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[2]</span><div><b>B. Su</b>. <span class="t">Robust anomaly detection via tensor pseudoskeleton decomposition.</span> International Conference on Advanced Machine Learning and Data Science (AMLDS), 2025.<span class="stamp">published</span></div></li>
-          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[3]</span><div><b>B. Su</b>. <span class="t">A scalable binary CUR low-rank approximation algorithm.</span> IEEE International Conference on Big Data Computing Service and Machine Learning Applications (BigDataService), 2025.<span class="stamp">published</span></div></li>
-          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[4]</span><div>H. Cai, L. Huang, C. Kundu, <b>B. Su</b>. <span class="t">On the robustness of cross-concentrated sampling for matrix completion.</span> Conference on Information Sciences and Systems (CISS), 2024.<span class="stamp">published</span></div></li>
-          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[5]</span><div>Z. Gao, L. Huang, <b>B. Su</b>, T. Wang, X. Zhang, Y. Zhang. <span class="t">Exploiting low-rank structures in neural networks with iterative CUR approximations.</span> IEEE 37th International Conference on Tools with Artificial Intelligence (ICTAI), 2025.<span class="stamp">published</span></div></li>
+          <li class="bib-item" data-status="published" data-topic="control"><span class="n">[1]</span><div><span class="t">Geometric perspectives on preference alignment: from replicator dynamics to mirror descent.</span><span class="authors"><b>B. Su</b></span><span class="venue" title="IEEE Control Systems Letters, 2026">IEEE Control Systems Letters, 2026</span> <span class="accepted">· <span class="en">Accepted</span><span class="zh">已录用</span></span></div></li>
+          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[2]</span><div><span class="t">Robust anomaly detection via tensor pseudoskeleton decomposition.</span><span class="authors"><b>B. Su</b></span><span class="venue" title="International Conference on Advanced Machine Learning and Data Science (AMLDS), 2025">AMLDS 2025</span></div></li>
+          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[3]</span><div><span class="t">A scalable binary CUR low-rank approximation algorithm.</span><span class="authors"><b>B. Su</b></span><span class="venue" title="IEEE International Conference on Big Data Computing Service and Machine Learning Applications (BigDataService), 2025">IEEE BigDataService 2025</span></div></li>
+          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[4]</span><div><span class="t">On the robustness of cross-concentrated sampling for matrix completion.</span><span class="authors">H. Cai, L. Huang, C. Kundu, <b>B. Su</b></span><span class="venue" title="Conference on Information Sciences and Systems (CISS), 2024">CISS 2024</span></div></li>
+          <li class="bib-item" data-status="published" data-topic="lowrank"><span class="n">[5]</span><div><span class="t">Exploiting low-rank structures in neural networks with iterative CUR approximations.</span><span class="authors">Z. Gao, L. Huang, <b>B. Su</b>, T. Wang, X. Zhang, Y. Zhang</span><span class="venue" title="IEEE 37th International Conference on Tools with Artificial Intelligence (ICTAI), 2025">IEEE ICTAI 2025</span></div></li>
         </ol>
-        <p class="refs-group" data-group="review"><span class="en">Under review</span><span class="zh">在审</span></p>
+        <h3 class="refs-group" data-group="review"><span class="en">Under Review</span><span class="zh">在审</span></h3>
         <ol class="refs">
-          <li class="bib-item" data-status="review" data-topic="lowrank"><span class="n">[6]</span><div><b>B. Su</b>, J. You, H. Cai, L. Huang. <span class="t">Guaranteed sampling flexibility for low-tubal-rank tensor completion.</span> <a href="https://arxiv.org/abs/2406.11092">arXiv:2406.11092</a></div></li>
-          <li class="bib-item" data-status="review" data-topic="systems"><span class="n">[7]</span><div><b>B. Su</b>. <span class="t">Sparsity-aware Rabenseifner AllReduce for irregular scientific workloads.</span><span class="pencil-tag">under review</span></div></li>
-          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[8]</span><div><b>B. Su</b>, C. Wang. <span class="t">Learned inertial unfolding with a shared transformer denoiser for distributed sparse-view industrial CT.</span><span class="pencil-tag">under review</span></div></li>
-          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[9]</span><div><b>B. Su</b>, Y. Li, G. Lu, H. Wu, C. Wang. <span class="t">Sharp recovery thresholds for sparse discriminant analysis under missing and noisy labels.</span><span class="pencil-tag">under review</span></div></li>
-          <li class="bib-item" data-status="review" data-topic="control"><span class="n">[10]</span><div><b>B. Su</b>, C. Wang. <span class="t">Joint sparse identification of nonlinear dynamics over unreliable rate channels.</span><span class="pencil-tag">under review</span></div></li>
-          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[11]</span><div><b>B. Su</b>, C. Wang. <span class="t">Certified alternating optimization for RIS-aided multi-user beamforming.</span><span class="pencil-tag">under review</span></div></li>
-          <li class="bib-item" data-status="review" data-topic="control"><span class="n">[12]</span><div><b>B. Su</b>. <span class="t">Statistical asymptotics of distributionally robust LQG control: robustness-induced bias and phase transitions.</span><span class="pencil-tag">under review</span></div></li>
-          <li class="bib-item" data-status="review" data-topic="control"><span class="n">[13]</span><div><b>B. Su</b>. <span class="t">A Hankel-margin-free sample-complexity bound for output-feedback LQG control.</span><span class="pencil-tag">under review</span></div></li>
-          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[14]</span><div><b>B. Su</b>. <span class="t">Tuning-free mirror loading for multicarrier spectrum sharing under emission constraints.</span><span class="pencil-tag">under review</span></div></li>
+          <li class="bib-item" data-status="review" data-topic="lowrank"><span class="n">[6]</span><div><span class="t">Guaranteed sampling flexibility for low-tubal-rank tensor completion.</span><span class="authors"><b>B. Su</b>, J. You, H. Cai, L. Huang</span><a href="https://arxiv.org/abs/2406.11092">arXiv:2406.11092</a></div></li>
+          <li class="bib-item" data-status="review" data-topic="systems"><span class="n">[7]</span><div><span class="t">Sparsity-aware Rabenseifner AllReduce for irregular scientific workloads.</span><span class="authors"><b>B. Su</b></span></div></li>
+          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[8]</span><div><span class="t">Learned inertial unfolding with a shared transformer denoiser for distributed sparse-view industrial CT.</span><span class="authors"><b>B. Su</b>, C. Wang</span></div></li>
+          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[9]</span><div><span class="t">Sharp recovery thresholds for sparse discriminant analysis under missing and noisy labels.</span><span class="authors"><b>B. Su</b>, Y. Li, G. Lu, H. Wu, C. Wang</span></div></li>
+          <li class="bib-item" data-status="review" data-topic="control"><span class="n">[10]</span><div><span class="t">Joint sparse identification of nonlinear dynamics over unreliable rate channels.</span><span class="authors"><b>B. Su</b>, C. Wang</span></div></li>
+          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[11]</span><div><span class="t">Certified alternating optimization for RIS-aided multi-user beamforming.</span><span class="authors"><b>B. Su</b>, C. Wang</span></div></li>
+          <li class="bib-item" data-status="review" data-topic="control"><span class="n">[12]</span><div><span class="t">Statistical asymptotics of distributionally robust LQG control: robustness-induced bias and phase transitions.</span><span class="authors"><b>B. Su</b></span></div></li>
+          <li class="bib-item" data-status="review" data-topic="control"><span class="n">[13]</span><div><span class="t">A Hankel-margin-free sample-complexity bound for output-feedback LQG control.</span><span class="authors"><b>B. Su</b></span></div></li>
+          <li class="bib-item" data-status="review" data-topic="signal"><span class="n">[14]</span><div><span class="t">Tuning-free mirror loading for multicarrier spectrum sharing under emission constraints.</span><span class="authors"><b>B. Su</b></span></div></li>
         </ol>
         <p class="empty" hidden><span class="en">nothing here yet</span><span class="zh">这一类还没有</span></p>
-      </div>
-      <div class="fig">
-        <svg id="fig-simplex" viewBox="0 0 260 230" role="img" aria-label="Mirror descent on the simplex"></svg>
-        <div class="fig-cap"><span class="en">Mirror descent on the simplex [1]</span><span class="zh">单纯形上的镜像下降 [1]</span></div>
       </div>
     </section>
 
@@ -169,22 +170,9 @@
       <div class="note"><span>$t \in [2013, \infty)$</span></div>
     </section>
 
-    <!-- §5 toolbox -->
-    <section class="row" id="toolbox">
-      <div class="num">§5</div>
-      <div>
-        <h2><span class="en">Toolbox</span><span class="zh">工具箱</span></h2>
-        <p class="set"><span class="k"><span class="en">languages</span><span class="zh">语言</span></span> {Python, C++}</p>
-        <p class="set"><span class="k"><span class="en">inference</span><span class="zh">推理框架</span></span> {vLLM, SGLang}</p>
-        <p class="set"><span class="k"><span class="en">comms</span><span class="zh">通信库</span></span> {NCCL, HCCL}</p>
-        <p class="set"><span class="k"><span class="en">systems</span><span class="zh">系统</span></span> {Linux, Docker, Kubernetes, Git, <span class="en">profilers</span><span class="zh">性能剖析工具</span>}</p>
-      </div>
-      <div class="note pencil"><span class="en">(unordered sets)</span><span class="zh">（无序集合）</span></div>
-    </section>
-
-    <!-- §6 notes & photos -->
+    <!-- §5 notes & photos -->
     <section class="row" id="notes">
-      <div class="num">§6</div>
+      <div class="num">§5</div>
       <div>
         <h2><span class="en">Notes &amp; photos</span><span class="zh">笔记与照片</span></h2>
         <ul class="notes" id="home-posts"></ul>

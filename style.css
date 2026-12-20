@@ -128,11 +128,21 @@ html[data-lang="zh"] .filters { font-family: var(--hand-zh); font-size: 20px; }
 .refs { list-style: none; margin: 0; padding: 0; }
 .refs li { display: grid; grid-template-columns: 40px minmax(0, 1fr); margin: 0 0 12px; font-size: 16px; line-height: 1.55; }
 .refs .n { color: var(--pencil); font-family: var(--hand); font-size: 20px; line-height: 1.3; }
-.refs .t { font-style: italic; }
+.refs .t { display: block; font-size: 17px; font-weight: 500; line-height: 1.42; text-wrap: pretty; }
+.refs .authors { display: block; margin-top: 3px; }
+.refs .authors b { color: var(--ink); }
+.refs .authors, .refs .venue, .refs a { color: var(--ink-2); font-size: 15px; }
+.refs .venue { font-style: italic; }
+.refs .accepted { font-size: 14px; color: var(--red); white-space: nowrap; }
+#papers .fig { float: right; width: 180px; margin: -30px 0 0 32px; }
+#papers .fig-cap { font-size: 17px; }
+#papers:has([data-filter="review"].active) :is(.fig, [data-group="published"]) { display: none; }
+@media (max-width: 760px) {
+  #papers .fig { display: none; }
+  #papers .refs li { grid-template-columns: 34px minmax(0, 1fr); }
+}
 .refs a { word-break: break-word; }
-.stamp { display: inline-block; font-family: var(--hand); font-size: 18px; color: var(--red); border: 1.5px solid var(--red); border-radius: 3px; padding: 0 6px; line-height: 1.25; transform: rotate(-4deg); margin-left: 6px; white-space: nowrap; }
-.pencil-tag { font-family: var(--hand); font-size: 19px; color: var(--pencil); margin-left: 6px; white-space: nowrap; }
-.refs-group { font-family: var(--hand); font-size: 22px; color: var(--pencil); margin: 18px 0 8px; }
+.refs-group { font-family: var(--hand); font-size: 25px; font-weight: 500; color: var(--red); margin: 20px 0 12px; }
 html[data-lang="zh"] .refs-group { font-family: var(--hand-zh); font-size: 20px; }
 .refs li[hidden], .refs-group[hidden] { display: none; }
 .refs li.flash { animation: flash 1.6s ease; }
@@ -145,9 +155,6 @@ html[data-lang="zh"] .refs-group { font-family: var(--hand-zh); font-size: 20px;
 .plain .when { font-family: var(--hand); font-size: 21px; color: var(--pencil); line-height: 1.45; }
 .plain .what b { font-weight: 600; }
 .plain .what span.role { color: var(--ink-2); }
-.set { font-style: italic; margin: 4px 0; }
-.set .k { font-style: normal; font-family: var(--hand); font-size: 22px; color: var(--pencil); display: inline-block; min-width: 118px; }
-html[data-lang="zh"] .set .k { font-family: var(--hand-zh); font-size: 20px; }
 
 /* ---------- notes & photos ---------- */
 .notes { list-style: none; margin: 0 0 8px; padding: 0; }
@@ -329,7 +336,6 @@ html[data-lang="zh"] .prose h3 { font-family: var(--hand-zh); font-weight: 400; 
   .fig svg { max-width: 300px; margin: 0 auto; }
   .result { padding: 6px 8px; }
   .plain li { grid-template-columns: minmax(0, 1fr); margin: 8px 0; }
-  .set .k { display: block; min-width: 0; }
   .toc-side { display: none; }
   .pager { grid-template-columns: minmax(0, 1fr); }
   .pager .next { grid-column: 1; text-align: left; }
@@ -362,7 +368,7 @@ html[data-lang="zh"] .motto { font: 23px/1.5 var(--hand-zh); }
 .home .todo li { margin: 4px 0; padding: 0; line-height: 1.5; text-wrap: pretty; }
 .home .todo li::before { content: none; }
 .home .todo .it { font-weight: 500; }
-.home .refs li { margin-bottom: 18px; }
+.home .refs li { margin-bottom: 22px; line-height: 1.4; }
 .home .fig { align-self: start; }
 @media (min-width: 981px) {
   .home .row { grid-template-columns: 70px minmax(0, 1fr) 260px; }
