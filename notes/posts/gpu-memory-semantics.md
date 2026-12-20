@@ -1,3 +1,583 @@
+> **Abstract**　When GPU B sees a ready flag, can it safely read the data GPU A just wrote? We examine NVSHMEM synchronization primitives and GPUDirect RDMA through three questions. Which operations must occur in order? What does the API require for completion? Which observers can see the update?
+
+## 1. Introduction
+
+Large-scale AI training and high-performance computing increasingly rely on GPUs to initiate communication directly. In a traditional CPU-driven system, the CPU starts transfers, manages their progress, and coordinates completion while the GPU computes.
+
+That division of labor is changing. A GPU kernel can now issue remote memory operations through a communication library, exchange data with other GPUs over an RDMA network, and overlap transfers with computation. To reason about what a kernel can read, we need to account for the interactions among direct memory access (DMA) by the network interface controller (NIC), GPU memory and caches, and the CUDA execution model.
+
+Consider a remote write between two GPUs. GPU A runs the following pseudocode.
+
+```cpp
+put(remote_data, local_data, size);
+signal(remote_flag, 1);
+```
+
+GPU B runs the corresponding consumer code.
+
+```cpp
+wait(remote_flag, 1);
+consume(remote_data);
+```
+
+GPU A intends to write the payload before updating the flag. GPU B waits for the flag and then reads the payload. This short exchange raises three distinct questions.
+
+- **Ordering.** What guarantees that the payload write precedes the flag update?
+- **Completion.** Which condition must the remote write satisfy before it counts as complete?
+- **Visibility.** Once GPU B observes the flag, is it guaranteed to read the value GPU A just wrote?
+
+These questions give us three dimensions of GPU communication semantics. We will develop a formal model for reasoning about them, then apply it to NVSHMEM, the CUDA memory model, and GPUDirect RDMA.
+
+> **Key point**　Ordering, completion, and visibility describe distinct properties. A particular protocol can link them, but treating them as three successive stages of a transfer obscures which guarantees the protocol actually provides.
+
+### 1.1 The architecture of GPU communication
+
+Start by identifying the agents involved and the paths they use to access memory.
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig1.svg"><img src="posts/gpu-memory-semantics/fig1.svg" alt="GPU Communication Architecture"></a>
+
+**Figure 1. GPU Communication Architecture**
+
+A GPU kernel can issue a communication operation, a communication engine can carry out the transfer, and a NIC can access remote GPU memory over RDMA. The communication engine in Figure 1 represents a logical role. Implementations can divide that work among hardware and software components in different ways.
+
+The challenge is to coordinate these agents so that a GPU reading memory sees the intended result of the transfer.
+
+---
+
+## 2. Ordering between communication operations
+
+### 2.1 Why issue order is insufficient
+
+GPU communication is highly asynchronous. Operations issued by the same GPU may travel through different queues, network paths, and hardware units. A remote observer may therefore see updates in a different order from the one in which the program issued them.
+
+Consider two remote writes.
+
+$$
+W_1=\operatorname{put}(R_1,v_1)
+$$
+
+$$
+W_2=\operatorname{put}(R_2,v_2)
+$$
+
+GPU A issues them in program order.
+
+$$
+\operatorname{Issue}(W_1)<\operatorname{Issue}(W_2)
+$$
+
+This tells us only that GPU A issued $W_1$ before $W_2$. It does not by itself establish completion order,
+
+$$
+\operatorname{Complete}(W_1)<\operatorname{Complete}(W_2)
+$$
+
+or the order in which the updates become visible to a particular observer.
+
+$$
+\operatorname{Visible}(W_1)<\operatorname{Visible}(W_2)
+$$
+
+If the transfers progress concurrently, $W_2$ may reach the destination first. That can be perfectly acceptable for independent writes. When one write depends on the other, the program needs an explicit ordering guarantee.
+
+### 2.2 A formal definition of ordering
+
+Let the set of operations be
+
+$$
+\mathcal{O}=\{O_1,O_2,\ldots,O_n\}
+$$
+
+and define a relation on that set.
+
+$$
+\preceq_O\subseteq\mathcal{O}\times\mathcal{O}
+$$
+
+We write $O_i\preceq_O O_j$ when the system guarantees that $O_i$ occurs no later than $O_j$ under the specified ordering semantics. We model this relation as a partial order with three properties.
+
+**Reflexivity**
+
+$$
+O_i\preceq_O O_i
+$$
+
+**Antisymmetry**
+
+$$
+O_i\preceq_O O_j
+\land
+O_j\preceq_O O_i
+\Rightarrow O_i=O_j
+$$
+
+**Transitivity**
+
+$$
+O_i\preceq_O O_j
+\land
+O_j\preceq_O O_k
+\Rightarrow O_i\preceq_O O_k
+$$
+
+A partial order lets us express dependencies without imposing a single global order on all operations. For example, $W_1\prec_O W_2$ and $W_3\parallel W_1$ can both hold. The symbol $\parallel$ means that the relation specifies no order between the two operations. The system can preserve the required dependency while allowing unrelated work to proceed concurrently.
+
+### 2.3 The happens-before relation
+
+To reason about events across threads and GPUs, we introduce a happens-before relation
+
+$$
+\mathrm{HB}\subseteq\mathcal{E}\times\mathcal{E}
+$$
+
+where $\mathcal{E}$ is the set of events in the system. Writing $e_i\mathrel{\mathrm{HB}}e_j$ means that $e_i$ logically precedes $e_j$.
+
+Program order alone does not establish a remote ordering guarantee for every asynchronous operation. The memory model or communication API must specify how the order extends across agents.
+
+**An ordering guarantee must identify the operations it orders, the agents that can observe that order, and the scope over which it applies.**
+
+### 2.4 Program order and remote observation
+
+Figure 2 traces two writes from issue to application at the destination.
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig2.svg"><img src="posts/gpu-memory-semantics/fig2.svg" alt="Program Order vs. Remote Observation Order"></a>
+
+**Figure 2. Program Order vs. Remote Observation Order**
+
+Read the diagram from top to bottom. Arrow lengths do not represent elapsed time. GPU A issues $W_1$ and then $W_2$, but the communication engine and network can advance both transfers concurrently. Without an applicable ordering guarantee, the destination may apply the second write first.
+
+We must therefore distinguish three statements.
+
+$$
+\operatorname{Issue}(W_1)<\operatorname{Issue}(W_2)
+$$
+
+$$
+\operatorname{Complete}(W_1)<\operatorname{Complete}(W_2)
+$$
+
+$$
+\operatorname{Visible}(W_1)<\operatorname{Visible}(W_2)
+$$
+
+They describe different events and are not equivalent.
+
+---
+
+## 3. Completion of a communication operation
+
+### 3.1 From issue to completion
+
+When a GPU issues an asynchronous remote write $W=\operatorname{put}(R,v)$, the API may return as soon as the communication engine accepts the request. At that point $\operatorname{Issued}(W)=\mathrm{true}$, while $\operatorname{Completed}(W)$ may still be false.
+
+The request could be waiting in a queue, or its data could still be moving through a NIC, PCIe link, or another interconnect. The return from the call tells us only what the API promises at that point.
+
+### 3.2 Local and remote completion
+
+A remote write has at least two relevant completion conditions.
+
+**Local completion** means that the operation has met its requirements at the issuing agent. For example, the transfer may no longer need the source buffer, allowing the caller to reuse it under the API’s rules.
+
+**Remote completion** means that the operation has met its requirements at the destination. For a remote write, this often involves delivery to the target memory. The precise guarantee depends on the API.
+
+Let $\mathrm{LC}$ and $\mathrm{RC}$ denote local and remote completion, respectively.
+
+$$
+\mathrm{LC}(W)\not\Rightarrow\mathrm{RC}(W)
+$$
+
+The caller may be free to reuse the source buffer while the operation is still pending at the destination. Conversely, a remote completion notification alone does not establish that every local resource is reusable. The API determines the lifetime of each resource.
+
+### 3.3 Operation completion
+
+To compare APIs, let $\mathrm{OC}(W)$ mean that operation $W$ has met all the completion conditions its API specifies. Those conditions vary by operation.
+
+- A **put** may require delivery to the remote destination.
+- A **get** may require the retrieved data to be present in the local destination buffer.
+- An **atomic operation** may require the update to have taken effect at the specified scope.
+
+Operation completion is a predicate defined by the operation and the API. Modeling it as a separate hardware stage would imply a fixed relationship to local and remote completion that need not exist.
+
+$$
+\mathrm{OC}(W)=\Phi_W(\mathrm{LC}(W),\mathrm{RC}(W),D(W))
+$$
+
+The terms have the following meanings.
+
+- $\mathrm{LC}(W)$ denotes local completion.
+- $\mathrm{RC}(W)$ denotes remote completion.
+- $D(W)$ captures any operation-specific conditions.
+- $\Phi_W$ specifies how the API combines those conditions.
+
+### 3.4 The scope of completion
+
+A completion statement also needs a scope. In this model we can distinguish $C_{\mathrm{thread}}$, $C_{\mathrm{device}}$, $C_{\mathrm{communication}}$, and $C_{\mathrm{remote}}$. These are analytical categories. Individual APIs need not expose all four as standard completion levels.
+
+For example, a thread may know it submitted a request while other communication on the GPU remains outstanding. Similarly, a local communication engine can report completion without establishing that every remote observer can read the latest data.
+
+> **Key point**　Specify the operation, the completion condition, and the scope whenever you say that an operation has completed.
+
+### 3.5 How completion can unfold
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig3.svg"><img src="posts/gpu-memory-semantics/fig3.svg" alt="Local Completion and Remote Completion"></a>
+
+**Figure 3. Local Completion and Remote Completion**
+
+For an asynchronous transfer, the source buffer may become reusable before the destination meets its completion condition. Figure 3 illustrates one possible execution. The branching structure distinguishes two conditions without prescribing a hardware schedule for every API.
+
+---
+
+## 4. Visibility of memory updates
+
+### 4.1 What can a running kernel read?
+
+Consider a remote write.
+
+$$
+W=\operatorname{put}(R,v)
+$$
+
+Suppose the NIC has completed a DMA write to GPU memory. Can a kernel already running on the GPU now read the new value? The DMA completion alone does not settle the question.
+
+Several agents can reach the same memory through different paths.
+
+- A GPU kernel accesses device memory through loads and stores.
+- A NIC can reach it through PCIe DMA.
+- A CPU can manage it through the CUDA Runtime or Driver API.
+
+Each path can have its own ordering and visibility rules. When the NIC and GPU access the same region concurrently, we need to know which consistency guarantees apply to each observer.
+
+### 4.2 A formal definition of visibility
+
+Let $W(R,v)$ denote a write of value $v$ to region $R$. Let the set of observers be $\mathcal{Q}=\{\mathrm{GPU},\mathrm{CPU},\mathrm{NIC},\ldots\}$.
+
+> **Definition**　For any $Q\in\mathcal{Q}$, $V(W,Q)$ means that the effect of write $W$ is visible to observer $Q$ under the applicable memory model.
+
+One GPU may see an update before another does. Likewise, knowing that the NIC can see an update is insufficient to conclude that the GPU can see it.
+
+$$
+\begin{aligned}
+V(W,\mathrm{GPU}_0)&\not\Rightarrow V(W,\mathrm{GPU}_1)\\
+V(W,\mathrm{NIC})&\not\Rightarrow V(W,\mathrm{GPU})
+\end{aligned}
+$$
+
+A visibility claim should answer three questions.
+
+- Which agent observes the data?
+- Which access path does it use?
+- What synchronization must take place first?
+
+### 4.3 Visibility and cache coherence
+
+In a cache-coherent CPU system, coherence provides a baseline for reasoning about how cores observe shared memory. Carrying those assumptions over to GPUs and NICs can lead to incorrect conclusions.
+
+GPUDirect RDMA allows a NIC to access GPU memory directly. That capability alone does not make NIC DMA a participant in every coherence and ordering mechanism inside the GPU.
+
+NVIDIA’s GPUDirect RDMA guide discusses how third-party DMA interacts with the GPU’s relaxed memory model. Even when PCIe transactions have completed, a concurrently executing kernel may still fail to observe the intended updates. The hardware, driver, and synchronization API all matter.
+
+### 4.4 Visibility and synchronization
+
+A common way to establish visibility is to order a read after a write through synchronization.
+
+$$
+W\rightarrow \operatorname{Sync}\rightarrow \operatorname{Read}
+$$
+
+Here $\operatorname{Sync}$ represents whatever synchronization the access path requires. It need not correspond to a single cache flush. Depending on the API, it may involve stream synchronization, a kernel launch, a memory fence, a communication-library primitive, or a combination of these mechanisms.
+
+The relevant question is whether the memory model allows the intended observer to read the updated value correctly. Knowing that the bytes reached physical memory answers only part of that question.
+
+### 4.5 Visibility across observers
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig4.svg"><img src="posts/gpu-memory-semantics/fig4.svg" alt="Observer-Dependent Memory Visibility"></a>
+
+**Figure 4. Observer-Dependent Memory Visibility**
+
+GPUs, CPUs, and NICs access GPU memory through different paths, with different synchronization requirements. We retain the observer explicitly in the predicate
+
+$$
+V(W,Q)
+$$
+
+where $Q$ identifies the agent making the observation.
+
+---
+
+## 5. A unified semantic model
+
+We can now describe ordering, completion, and visibility within a single model.
+
+### 5.1 Events associated with an operation
+
+For a communication operation $O$, define the event set
+
+$$
+E(O)=\{I_O,T_O,A_O,C_O,V_O\}
+$$
+
+with the following interpretation.
+
+| Symbol | Meaning |
+|---|---|
+| $I_O$ | Issue. The initiating agent submits the operation. |
+| $T_O$ | Transfer. The communication system moves the data. |
+| $A_O$ | Apply. The update takes effect at the target. |
+| $C_O$ | Completion. The operation meets its specified completion condition. |
+| $V_O$ | Visibility. The specified observer can see the update. |
+
+These events are logical abstractions. Multiple DMA operations can progress concurrently, and phases of a single operation can overlap. The model captures the constraints an implementation must satisfy without assuming a particular hardware pipeline.
+
+### 5.2 Three semantic properties
+
+First, the ordering relation
+
+$$
+\mathcal{R}_O\subseteq E\times E
+$$
+
+specifies which events must precede others. Second, $C(O,s)$ means that operation $O$ has completed at scope $s$. Third, $V(W,Q)$ means that observer $Q$ can see the effect of write $W$.
+
+Together these properties describe a communication operation.
+
+$$
+M(O)=
+\left(
+\mathcal{R}_O,
+C(O,s),
+V(O,Q)
+\right)
+$$
+
+Each component tells us something different about the same operation or its relationship to other operations. The order of the components in the tuple carries no temporal meaning.
+
+### 5.3 What can we infer from each guarantee?
+
+Can we derive any one of these properties from another? In general, we cannot. Consider three possible inferences.
+
+**Does ordering imply completion?**
+
+$$
+\mathrm{Ordering}\not\Rightarrow \mathrm{Completion}
+$$
+
+Two operations may be subject to a strict ordering constraint while both remain in flight.
+
+**Does completion imply visibility?**
+
+$$
+\mathrm{Completion}\not\Rightarrow \mathrm{Visibility}
+$$
+
+An operation can satisfy a completion condition without making its effects visible to every observer. An API may, however, define remote completion to include visibility to a particular observer. In that case the inference holds within the scope of that API’s guarantee.
+
+**Does visibility imply ordering?**
+
+$$
+\mathrm{Visibility}\not\Rightarrow \mathrm{Ordering}
+$$
+
+Observing one update tells us nothing by itself about the required order between other independent operations.
+
+The distinction underlying the model is therefore
+
+$$
+\boxed{
+\mathrm{Ordering}\neq \mathrm{Completion}\neq \mathrm{Visibility}
+}
+$$
+
+### 5.4 A unified view
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig5.svg"><img src="posts/gpu-memory-semantics/fig5.svg" alt="Unified GPU Communication Memory Semantics"></a>
+
+**Figure 5. Unified GPU Communication Memory Semantics**
+
+The three vertices represent distinct but related properties. A single API call may provide guarantees along several dimensions. To reason about correctness, we still need to identify each guarantee separately.
+
+---
+
+## 6. Synchronization primitives and their guarantees
+
+The model gives us a way to examine synchronization primitives. First identify the abstract property a protocol needs. Then check which guarantees the API actually provides. A familiar primitive name alone cannot settle that question.
+
+### 6.1 Fence and ordering
+
+A fence typically constrains the order of memory operations. Abstractly, we can express the intended relationship as
+
+$$
+\operatorname{Fence}(W_1,W_2)
+\Rightarrow
+W_1\prec_O W_2
+$$
+
+Whether a fence also waits for completion or establishes remote visibility depends on the API. For example, an NVSHMEM fence orders certain point-to-point operations within a specified scope. Substituting a fence for quiet can change the guarantees a program relies on.
+
+### 6.2 Quiet, completion, and ordering
+
+In NVSHMEM, quiet completes the applicable outstanding operations previously issued by the calling processing element (PE). Compared with fence, quiet provides stronger guarantees, covering completion as well as a broader set of ordering requirements.
+
+This is an example of a single primitive providing several semantic guarantees. Other systems may define operations called quiet or drain differently.
+
+### 6.3 Synchronization through signal and wait
+
+Return to the producer and consumer from the introduction. The producer issues $W_1,W_2,\ldots,W_n$ and then executes $\operatorname{Signal}(F)$. The consumer executes $\operatorname{Wait}(F)$ before $\operatorname{Read}(R)$.
+
+For each write that the producer publishes, a correct release–acquire protocol should establish the following chain.
+
+$$
+W_i
+\ \mathrm{HB}
+\operatorname{Signal}
+\ \mathrm{HB}
+\operatorname{Wait}
+\ \mathrm{HB}
+\operatorname{Read}
+$$
+
+The release publishes the producer’s preceding operations. Once the consumer observes the publication, the acquire constrains its subsequent reads. Together they allow the producer’s writes to reach the consumer through the synchronization relationship.
+
+Whether signal and wait provide the full release–acquire guarantees depends on their specification. For example, NVSHMEM’s put-with-signal defines how the payload write is ordered relative to the signal update. The corresponding signal wait specifies when it can return. These guarantees belong to that API and cannot automatically be assumed for other communication systems.
+
+### 6.4 How the primitives interact
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig6.svg"><img src="posts/gpu-memory-semantics/fig6.svg" alt="Synchronization Primitives and Producer-Consumer Ordering"></a>
+
+**Figure 6. Synchronization Primitives and Producer-Consumer Ordering**
+
+The API determines which operations quiet waits for and whether the consumer needs an additional acquire after wait returns.
+
+In this example, fence constrains operation order, quiet addresses completion, and the signal–wait pair coordinates the producer and consumer. Each step has a different role in the protocol.
+
+---
+
+## 7. GPU-initiated communication
+
+The agent that initiates the transfer changes the synchronization problem. A traditional CPU-driven path might look like this.
+
+<div class="flow-steps"><span>CPU</span><span>Communication API</span><span>NIC</span><span>Remote GPU</span></div>
+
+In a GPU-initiated design, the GPU can submit and manage communication operations directly.
+
+<div class="flow-steps"><span>GPU</span><span>Communication Engine</span><span>Network</span><span>Remote GPU</span></div>
+
+Reducing CPU involvement makes the interaction between the GPU memory model and the communication API more important.
+
+### 7.1 What changes when the GPU initiates a transfer?
+
+When the CPU issues a transfer, it can use driver and runtime APIs to manage that work. When the GPU issues the transfer itself, the design must answer four questions.
+
+- How does the operation order with respect to ordinary GPU loads and stores?
+- When can the issuing GPU consider the operation complete?
+- When can the remote GPU safely read the transferred data?
+- How do the communication engine and the kernel synchronize?
+
+The transport protocol alone cannot answer these questions. Correctness depends on how the GPU execution model, the communication API, and the memory model fit together.
+
+### 7.2 An abstract execution model
+
+One possible execution path on the issuing GPU is
+
+<div class="flow-steps"><span>GPU Thread</span><span>Issue</span><span>Communication Engine</span><span>Remote Apply</span><span>Completion</span></div>
+
+Meanwhile, the remote GPU follows its own path.
+
+<div class="flow-steps"><span>Wait</span><span>Read</span><span>Compute</span></div>
+
+The protocol must connect these paths through synchronization across devices. Moving initiation onto the GPU changes which agents need to coordinate and how they establish memory dependencies.
+
+---
+
+## 8. RDMA and GPU memory visibility
+
+GPUDirect RDMA lets third-party PCIe devices such as NICs access GPU memory directly. This can eliminate staging through host memory and reduce copying. A NIC using DMA and a GPU kernel using ordinary loads and stores can still have different consistency guarantees.
+
+### 8.1 Independent access paths
+
+Consider a NIC writing a buffer through DMA.
+
+$$
+\mathrm{NIC}\xrightarrow{\mathrm{DMA}}\mathrm{GPU}\ \mathrm{Memory}
+$$
+
+At the same time, a kernel may be reading the same buffer.
+
+$$
+\mathrm{GPU}\ \mathrm{Kernel}\xrightarrow{\mathrm{Load}}\mathrm{GPU}\ \mathrm{Memory}
+$$
+
+Both paths lead to the same memory, but the NIC’s completion notification describes only the write side of the exchange. A kernel reading the buffer while the NIC updates it can see stale values, a partial update, or writes in an unexpected order.
+
+How can we ensure that the kernel reads the complete payload? In the host-coordinated example in [NVIDIA’s GPUDirect RDMA guide](https://docs.nvidia.com/cuda/gpudirect-rdma/index.html#synchronization-and-memory-ordering), the CPU first establishes that the NIC’s writes have reached the GPU’s mapped memory. It then submits the kernel that will consume the data. This gives the program a point at which CUDA can order the dependent work after the writes. A kernel already reading the buffer has no such boundary.
+
+### 8.2 The role of CUDA synchronization
+
+CUDA uses a weakly ordered memory model. Programs need appropriate synchronization to constrain memory accesses across GPU threads and between the CPU and GPU. A simple dependency looks like this.
+
+<div class="flow-steps"><span>GPU Write</span><span>Memory Synchronization</span><span>GPU Read</span></div>
+
+With GPUDirect RDMA, the program must also coordinate NIC DMA with CUDA. The ordering established by the relevant CUDA work submission or synchronization call is what connects the device performing the write with the work that consumes it.
+
+### 8.3 Two distinct guarantees
+
+$$
+\begin{aligned}&\text{NIC DMA completion}\\&\quad\neq\text{GPU memory visibility}\end{aligned}
+$$
+
+A DMA completion by itself generally does not establish that a running kernel can observe the update. A particular platform or synchronization API may supply the missing guarantee, provided the program satisfies its conditions.
+
+To analyze a GPUDirect RDMA path, separate the questions by system layer.
+
+- When does the NIC consider the DMA complete?
+- When does the CUDA execution model allow the kernel to observe the update?
+- What role does CPU-initiated CUDA synchronization play in establishing that order?
+
+### 8.4 Memory access paths in GPUDirect RDMA
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig7.svg"><img src="posts/gpu-memory-semantics/fig7.svg" alt="GPUDirect RDMA and GPU Memory Visibility"></a>
+
+**Figure 7. GPUDirect RDMA and GPU Memory Visibility**
+
+Figure 7 shows where the NIC and the kernel reach the same memory through separate execution paths. Even with direct access, the program must follow the CUDA and GPUDirect RDMA synchronization rules to establish the order required by the reader.
+
+---
+
+## 9. Conclusion
+
+GPU-initiated communication and RDMA bring communication and computation closer together. A CPU, GPU, NIC, and communication engine can all interact with the same memory through different paths. Knowing that the sender transmitted the bytes leaves an important part of the correctness argument open.
+
+**Ordering** specifies which operations must precede others.
+
+**Completion** identifies the condition an operation must satisfy at a given scope.
+
+**Visibility** identifies when a particular observer can correctly read an update.
+
+We can summarize the model as
+
+$$
+\boxed{\mathcal M=(\mathcal R_O,C,V)}
+$$
+
+where $\mathcal R_O$ is the ordering relation, $C$ is the completion predicate, and $V$ is the visibility predicate.
+
+This framework lets us compare communication APIs and reason about consistency in GPU-initiated communication and GPUDirect RDMA. Alongside bandwidth and latency, a system designer needs to ask which operations the system orders, what a completion notification certifies, and when a remote GPU can safely consume the data.
+
+For the flag in our opening example, the answer depends on whether the protocol connects the payload write to the consumer’s read through the required ordering and visibility guarantees.
+
+**Performance determines how quickly data arrives. Memory semantics determine when a program can safely use it.**
+
+---
+
+## References
+
+1. NVIDIA, *CUDA C++ Programming Guide*, CUDA Memory Model and Memory Fence Functions.
+2. NVIDIA, *NVSHMEM Programming Guide*, Fence, Quiet, Signal and Wait Operations.
+3. NVIDIA, *GPUDirect RDMA Documentation*, Synchronization and Memory Ordering.
+4. ISO/IEC 14882, *Programming Languages — C++*, Memory Model and Synchronization.
+5. OpenSHMEM Specification, *OpenSHMEM Application Programming Interface*.
+
+<!-- lang:zh -->
+
 > **摘要**　GPU B 读到就绪标志时，能否安全读取 GPU A 刚写入的数据？本文从这一问题出发，用操作间的顺序、API 规定的完成条件和特定观察者的可见性三个维度，分析 NVSHMEM 同步原语和 GPUDirect RDMA 的内存访问路径。
 
 ## 1. Introduction
@@ -703,15 +1283,9 @@ $$
 \mathrm{GPU}\ \mathrm{Kernel}\xrightarrow{\mathrm{Load}}\mathrm{GPU}\ \mathrm{Memory}
 $$
 
-两个执行主体访问同一块 GPU 显存。
+两条路径访问的是同一块显存。网卡报告写入完成时，正在运行的内核可能已经读过其中一部分数据。如果读取和写入并发进行，内核就可能读到旧值、只看到部分更新，或以不同于预期的顺序观察到这些更新。
 
-即使 NIC 已经完成了 PCIe 写事务，也不能直接推断正在运行的 GPU Kernel 已经能够正确观察到全部更新。
-
-NVIDIA GPUDirect RDMA 文档对此有明确说明。
-
-第三方设备发起的 DMA 操作与 GPU Kernel 并发访问同一内存时，可能出现旧数据、部分更新或观察顺序不符合预期等情况。
-
-文档指出，需要通过适当的 CUDA 工作提交或同步 API 建立所需的内存顺序。
+那么，怎样才能让内核读到完整的数据？以 [NVIDIA 的 GPUDirect RDMA 指南](https://docs.nvidia.com/cuda/gpudirect-rdma/index.html#synchronization-and-memory-ordering)中由主机协调的场景为例，CPU 先确认网卡已将数据写入映射的 GPU 显存，再提交负责读取这批数据的内核。这样，程序就能借助这次 CUDA 工作提交，把后续读取排在网卡写入之后。对于已经在读取这块缓冲区的内核，仅凭网卡的完成通知无法建立这样的先后关系。
 
 ### 8.2 CUDA Synchronization 的作用
 
@@ -723,7 +1297,7 @@ CUDA Memory Model 采用弱顺序模型。
 
 <div class="flow-steps"><span>GPU Write</span><span>Memory Synchronization</span><span>GPU Read</span></div>
 
-对于涉及 GPUDirect RDMA 的场景，还需要考虑 NIC DMA 与 CUDA API 之间的协调。
+在 GPUDirect RDMA 场景中，写入方是网卡。程序需要把网卡的 DMA 写入与后续的 CUDA 工作协调起来，通过适用的 CUDA 工作提交或同步调用建立所需的内存顺序。
 
 这说明 GPU Memory Visibility 不是简单的 DMA 完成问题，而是一个跨设备内存访问和同步问题。
 

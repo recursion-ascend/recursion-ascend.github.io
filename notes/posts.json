@@ -3,8 +3,8 @@
     "slug": "gpu-memory-semantics",
     "title": "Ordering, Completion, and Visibility: A Formal Model for GPU Communication",
     "title_zh": "GPU 通信中的内存语义：顺序、完成与可见性",
-    "articleTitle": "GPU 通信中的内存语义：Ordering、Completion 与 Visibility",
-    "language": "中文",
+    "articleTitle": "Ordering, Completion, and Visibility: A Formal Model for GPU Communication",
+    "language": "English",
     "date": "2026-12-21",
     "tags": [
       "GPU",
@@ -12,6 +12,8 @@
       "RDMA"
     ],
     "summary": "When a GPU sees a ready flag, can it safely read the data? A formal model of ordering, completion, and visibility.",
-    "summary_zh": "GPU 看到就绪标志后，能否安全读取数据？从一次远端写入出发，区分操作顺序、完成条件与内存可见性。"
+    "summary_zh": "GPU 看到就绪标志后，能否安全读取数据？从一次远端写入出发，区分操作顺序、完成条件与内存可见性。",
+    "articleTitle_zh": "GPU 通信中的内存语义：Ordering、Completion 与 Visibility",
+    "language_zh": "中文"
   }
 ]
