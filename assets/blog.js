@@ -96,13 +96,14 @@
     var minutes = null;
 
     function renderHead() {
-      var title = S.pick(post, "title");
+      var title = post.articleTitle || S.pick(post, "title");
       document.getElementById("post-title").textContent = title;
-      S.setTitle(post.title + " — Bowen Su", (post.title_zh || post.title) + " — Bowen Su");
+      S.setTitle((post.articleTitle || post.title) + " — Bowen Su", (post.articleTitle || post.title_zh || post.title) + " — Bowen Su");
       var fileEl = document.getElementById("post-file");
       if (fileEl) fileEl.textContent = post.slug + ".md";
       var meta = [S.esc(post.date)];
       if (minutes) meta.push(S.lang() === "zh" ? minutes + " 分钟阅读" : minutes + " min read");
+      if (post.language) meta.push(S.esc(post.language));
       meta = meta.concat((post.tags || []).map(function (t) { return "#" + S.esc(t); }));
       document.getElementById("post-meta").innerHTML = meta.map(function (m) { return "<span>" + m + "</span>"; }).join("");
     }
