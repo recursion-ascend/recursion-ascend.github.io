@@ -1,4 +1,4 @@
-> 这是一篇**示例文章**，用来演示博客支持的写法。写好自己的第一篇后，可以把它从 `blog/posts.json` 里删掉。
+> 这是一篇**示例文章**，用来演示博客支持的写法。写好自己的第一篇后，可以把它从 `notes/posts.json` 里删掉。
 
 ## 怎么新增一篇文章
 
@@ -10,8 +10,8 @@ python3 tools/new.py post "文章标题" --tags hpc,notes
 
 它会做两件事：
 
-1. 在 `blog/posts/` 下新建一个 Markdown 文件；
-2. 在 `blog/posts.json` 里登记标题、日期、标签和摘要。
+1. 在 `notes/posts/` 下新建一个 Markdown 文件；
+2. 在 `notes/posts.json` 里登记标题、日期、标签和摘要。
 
 然后用任何编辑器写正文，`git push` 之后网站就会自动更新。
 

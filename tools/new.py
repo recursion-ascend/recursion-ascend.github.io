@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a new blog post and register it in blog/posts.json.
+"""Create a new blog post and register it in notes/posts.json.
 
   python3 tools/new.py post "My Title" --tags hpc,notes [--zh "中文标题"] [--slug my-title]
 """
@@ -33,18 +33,18 @@ def save(path, data):
 def new_post(args):
     today = dt.date.today().isoformat()
     slug = args.slug or slugify(args.title) or f"{today}-post"
-    index_path = ROOT / "blog" / "posts.json"
+    index_path = ROOT / "notes" / "posts.json"
     posts = load(index_path)
     if any(p["slug"] == slug for p in posts):
         sys.exit(f"slug '{slug}' already exists; pass --slug to pick another")
-    md_path = ROOT / "blog" / "posts" / f"{slug}.md"
+    md_path = ROOT / "notes" / "posts" / f"{slug}.md"
     md_path.write_text("## 第一节\n\n正文从这里开始。\n", encoding="utf-8")
     entry = {"slug": slug, "title": args.title, "date": today, "tags": split_list(args.tags), "summary": args.summary or ""}
     if args.zh:
         entry["title_zh"] = args.zh
     posts.insert(0, entry)
     save(index_path, posts)
-    print(f"created {md_path.relative_to(ROOT)}  (edit title/summary in blog/posts.json)")
+    print(f"created {md_path.relative_to(ROOT)}  (edit title/summary in notes/posts.json)")
 
 
 def main():

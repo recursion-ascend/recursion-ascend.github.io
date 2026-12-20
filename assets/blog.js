@@ -1,4 +1,4 @@
-/* Blog list (blog/index.html) and single post (blog/post.html). */
+/* Blog list (notes/index.html) and single post (notes/post.html). */
 (function () {
   "use strict";
   var S = window.Site;
@@ -14,7 +14,7 @@
 
   function byDateDesc(a, b) { return String(b.date).localeCompare(String(a.date)); }
 
-  S.getJSON("blog/posts.json").then(function (posts) {
+  S.getJSON("notes/posts.json").then(function (posts) {
     posts = posts.slice().sort(byDateDesc);
     if (listEl) initList(posts);
     if (postEl) initPost(posts);
@@ -121,7 +121,7 @@
     renderPager();
     S.onLang(function () { renderHead(); renderPager(); });
 
-    window.MD.fetchText("blog/posts/" + post.slug + ".md").then(function (md) {
+    window.MD.fetchText("notes/posts/" + post.slug + ".md").then(function (md) {
       var versions = md.split("<!-- lang:zh -->");
       function renderBody() {
         var body = S.lang() === "zh" && versions[1] ? versions[1] : versions[0];

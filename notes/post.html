@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Notes — Bowen Su</title>
-  <meta name="description" content="Notes on AI systems, HPC and mathematics by Bowen Su.">
+  <meta name="description" content="A note on Bowen Su's blog.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23fbf8f1'/><text x='10' y='46' font-family='Georgia,serif' font-style='italic' font-size='40' fill='%23c0392b'>∑</text></svg>">
   <link rel="stylesheet" href="../vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
   <link rel="stylesheet" href="../style.css">
   <script>
     (function () {
@@ -29,7 +30,7 @@
   <div class="row">
     <div></div>
     <nav class="topbar" aria-label="Site">
-      <span class="tabs"><a href="../"><span class="en">home</span><span class="zh">主页</span></a><span class="sep">·</span><a href="../blog/" aria-current="page"><span class="en">blog</span><span class="zh">博客</span></a><span class="sep">·</span><a href="../gallery/"><span class="en">gallery</span><span class="zh">相册</span></a><span class="sep">·</span><a href="../cv.pdf"><span class="en">cv</span><span class="zh">简历</span></a></span>
+      <span class="tabs"><a href="../"><span class="en">home</span><span class="zh">主页</span></a><span class="sep">·</span><a href="../notes/" aria-current="page"><span class="en">blog</span><span class="zh">博客</span></a><span class="sep">·</span><a href="../gallery/"><span class="en">gallery</span><span class="zh">相册</span></a><span class="sep">·</span><a href="../cv.pdf"><span class="en">cv</span><span class="zh">简历</span></a></span>
       <span class="ctl">
         <button type="button" data-toggle-lang><span class="en">中文</span><span class="zh">English</span></button>
         <button type="button" data-toggle-theme><span data-when="light"><span class="en">lights off ☾</span><span class="zh">关灯 ☾</span></span><span data-when="dark"><span class="en">lights on ☀</span><span class="zh">开灯 ☀</span></span></button>
@@ -42,14 +43,19 @@
     <section class="row" style="margin-top:0">
       <div class="num"></div>
       <div>
-        <h1 class="page-title"><span class="en">Notes</span><span class="zh">笔记</span></h1>
-        <p class="page-sub"><span class="en">On AI systems, high-performance computing, and the mathematics underneath.</span><span class="zh">关于 AI 系统、高性能计算，以及背后那些数学。</span></p>
-        <label class="search"><span class="pfx"><span class="en">find:</span><span class="zh">搜索：</span></span><input id="q" type="search" autocomplete="off" aria-label="Search notes"></label>
-        <div class="tag-row" id="tags"></div>
-        <ul class="post-list" id="post-list"></ul>
+        <a class="back-link" href="./">← <span class="en">all notes</span><span class="zh">全部笔记</span></a>
+        <header id="post-head">
+          <h1 class="article-title" id="post-title">&nbsp;</h1>
+          <div class="article-meta" id="post-meta"></div>
+        </header>
         <p class="state-msg" id="state" hidden></p>
+        <article class="prose" id="post-content"></article>
+        <nav class="pager" id="pager" aria-label="More notes"></nav>
       </div>
-      <div class="note pencil"><span class="en">newest on top ↓</span><span class="zh">新的在上面 ↓</span></div>
+      <aside class="toc-side" id="toc" hidden>
+        <h4><span class="en">on this page</span><span class="zh">这一页</span></h4>
+        <ol></ol>
+      </aside>
     </section>
   </main>
 
@@ -68,7 +74,12 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="../vendor/js/marked.min.js"></script>
+<script src="../vendor/katex/katex.min.js"></script>
+<script src="../vendor/js/marked-katex.umd.js"></script>
+<script src="../vendor/js/highlight.min.js"></script>
 <script src="../main.js"></script>
+<script src="../assets/md.js"></script>
 <script src="../assets/blog.js"></script>
 </body>
 </html>

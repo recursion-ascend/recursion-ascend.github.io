@@ -156,7 +156,7 @@
     function render() {
       if (postsEl && posts) {
         postsEl.innerHTML = posts.slice().sort(byDateDesc).slice(0, 4).map(function (p) {
-          return '<li><a href="blog/post.html?p=' + encodeURIComponent(p.slug) + '"><span class="d">' + esc(p.date) +
+          return '<li><a href="notes/post.html?p=' + encodeURIComponent(p.slug) + '"><span class="d">' + esc(p.date) +
             '</span><span class="ti">' + esc(pick(p, "title")) + "</span></a></li>";
         }).join("");
       }
@@ -168,7 +168,7 @@
         }).join("");
       }
     }
-    getJSON("blog/posts.json").then(function (d) { posts = d; render(); }).catch(function () { posts = []; render(); });
+    getJSON("notes/posts.json").then(function (d) { posts = d; render(); }).catch(function () { posts = []; render(); });
     getJSON("gallery/photos.json").then(function (d) { photos = d; render(); }).catch(function () { photos = []; render(); });
     langListeners.push(render);
   })();
