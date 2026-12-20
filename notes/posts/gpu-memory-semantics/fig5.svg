@@ -4,14 +4,14 @@
 <path d="M488 330L300 60" stroke="#526581" stroke-width="2" />
 <rect x="193.0" y="5.0" width="214" height="86" rx="9" fill="#eaf0f6"/>
 <text x="300" y="42.16" fill="#1f2a44" font-size="24" font-weight="700">Ordering</text>
-<text x="300" y="70.8" fill="#526581" font-size="20" font-weight="400">Which order?</text>
+<text x="300" y="70.8" fill="#526581" font-size="20" font-weight="400">e ≺ f  ·  (e, f) ∈ ℛ</text>
 <rect x="6.0" y="287.0" width="214" height="86" rx="9" fill="#eaf0f6"/>
 <text x="113" y="324.16" fill="#1f2a44" font-size="24" font-weight="700">Completion</text>
-<text x="113" y="352.8" fill="#526581" font-size="20" font-weight="400">Which condition?</text>
+<text x="113" y="352.8" fill="#526581" font-size="20" font-weight="400">C(O, s, τ)</text>
 <rect x="380.0" y="287.0" width="214" height="86" rx="9" fill="#eaf0f6"/>
 <text x="487" y="324.16" fill="#1f2a44" font-size="24" font-weight="700">Visibility</text>
-<text x="487" y="352.8" fill="#526581" font-size="20" font-weight="400">Which observer?</text>
+<text x="487" y="352.8" fill="#526581" font-size="20" font-weight="400">V(W, Q, τ)</text>
 <rect x="218.0" y="172.0" width="164" height="76" rx="9" fill="#fbeae3"/>
-<text x="300" y="206.82" fill="#ac392f" font-size="23" font-weight="700">Memory</text>
-<text x="300" y="233.82" fill="#ac392f" font-size="23" font-weight="700">model</text>
+<text x="300" y="206.82" fill="#ac392f" font-size="23" font-weight="700">Model M</text>
+<text x="300" y="233.82" fill="#ac392f" font-size="23" font-weight="700">(ℰ, ℛ, C, V)</text>
 </svg>

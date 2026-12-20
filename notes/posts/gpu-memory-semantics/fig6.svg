@@ -15,13 +15,13 @@
 <rect x="39.0" y="172.0" width="220" height="46" rx="9" fill="#fbeae3"/>
 <text x="149" y="201.8" fill="#ac392f" font-size="20" font-weight="400">Fence · order</text>
 <path d="M80 265L300 265" stroke="#1f2a44" stroke-width="2" marker-end="url(#tip)" />
-<text x="190.0" y="254.8" fill="#1f2a44" font-size="20" font-weight="400">Signal flag</text>
+<text x="190.0" y="254.8" fill="#1f2a44" font-size="20" font-weight="400">Publish flag</text>
 <rect x="39.0" y="285.0" width="220" height="46" rx="9" fill="#fbeae3"/>
-<text x="149" y="314.8" fill="#ac392f" font-size="20" font-weight="400">Quiet · complete</text>
+<text x="149" y="314.8" fill="#ac392f" font-size="20" font-weight="400">Quiet · local call</text>
 <path d="M520 305L300 305" stroke="#1f2a44" stroke-width="2" marker-end="url(#tip)" />
-<text x="410.0" y="294.8" fill="#1f2a44" font-size="20" font-weight="400">Wait for flag</text>
+<text x="410.0" y="294.8" fill="#1f2a44" font-size="20" font-weight="400">Observe flag</text>
 <rect x="327.5" y="327.0" width="245" height="46" rx="9" fill="#fbeae3"/>
-<text x="450" y="356.8" fill="#ac392f" font-size="20" font-weight="400">Acquire if required</text>
+<text x="450" y="356.8" fill="#ac392f" font-size="20" font-weight="400">Order reads</text>
 <path d="M520 416L300 416" stroke="#1f2a44" stroke-width="2" marker-end="url(#tip)" />
 <text x="410.0" y="405.8" fill="#1f2a44" font-size="20" font-weight="400">Read data</text>
 <path d="M300 462L520 462" stroke="#1f2a44" stroke-width="2" marker-end="url(#tip)" stroke-dasharray="5 6"/>

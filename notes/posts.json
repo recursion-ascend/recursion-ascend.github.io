@@ -1,9 +1,9 @@
 [
   {
     "slug": "gpu-memory-semantics",
-    "title": "Ordering, Completion, and Visibility: A Formal Model for GPU Communication",
+    "title": "Ordering, Completion, and Visibility: A Formal Model of Memory Semantics in GPU Communication",
     "title_zh": "GPU 通信中的内存语义：顺序、完成与可见性",
-    "articleTitle": "Ordering, Completion, and Visibility: A Formal Model for GPU Communication",
+    "articleTitle": "Ordering, Completion, and Visibility: A Formal Model of Memory Semantics in GPU Communication",
     "language": "English",
     "date": "2026-12-21",
     "tags": [
