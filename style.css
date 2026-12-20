@@ -379,3 +379,15 @@ html[data-lang="zh"] .motto { font: 23px/1.5 var(--hand-zh); }
   .home .fig:has(#fig-ring, #fig-simplex) { margin-top: 20px; }
   .home .fig :is(#fig-ring, #fig-simplex) { max-width: 238px; }
 }
+
+/* Pair each research topic with its illustration. */
+.work-pair { display: grid; grid-template-columns: 1.15fr 1fr; gap: 36px; }
+.home .work-pair figure { margin: 0; display: grid; grid-template-rows: auto 260px auto; align-items: center; align-self: stretch; }
+.work-pair figcaption { align-self: start; line-height: 1.5; text-wrap: balance; font-weight: 600; }
+.work-pair #fig-ring { width: 238px; margin: auto; }
+.work-pair #fig-moe { font-family: system-ui, sans-serif; font-weight: 500; max-width: 460px; }
+@media (max-width: 980px) {
+  .work-pair { grid-template-columns: 1fr; gap: 28px; }
+  .home .work-pair figure { grid-template-rows: auto auto auto; gap: 10px; }
+  .work-pair #fig-moe { width: 100%; margin: auto; }
+}

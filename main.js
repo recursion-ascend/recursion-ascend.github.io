@@ -356,7 +356,50 @@
   }
 
   /* ---------------- sketch-in + live loop ---------------- */
-  var FIGS = { "fig-ring": drawRing, "fig-simplex": drawSimplex, "fig-line": drawLine };
+  function drawMoE(svg) {
+    var zh = lang() === "zh", ink = css("--ink"), red = css("--red");
+    var unit = 36, start = 78, blocks = [];
+    function textAt(x, y, value, color, size) {
+      el("text", { x: x, y: y, fill: color, "font-size": size || 14 }, svg).textContent = value;
+    }
+    function row(y, title, slots) {
+      textAt(6, y - 12, title, ink, 17);
+      textAt(6, y + 17, zh ? "通信" : "Comm.", red);
+      textAt(6, y + 46, zh ? "计算" : "Compute", ink);
+      for (var lane = 0; lane < 2; lane++) {
+        var mid = y + 12 + lane * 29;
+        el("line", { x1: start, x2: 402, y1: mid, y2: mid, stroke: ink, opacity: .23 }, svg);
+      }
+      slots.forEach(function (slot, i) {
+        var phase = i % 3, x = start + unit * slot, top = y + (phase === 1 ? 29 : 0);
+        var color = phase === 1 ? ink : red;
+        var box = el("rect", { x: x + 1, y: top, width: unit - 3, height: 24,
+          rx: 4, stroke: color, fill: color, "fill-opacity": .1 }, svg);
+        textAt(x + 7, top + 17, "DEC"[phase] + (1 + Math.floor(i / 3)), color);
+        blocks.push({ box: box, slot: slot });
+      });
+    }
+    row(36, zh ? "串行执行" : "Without overlap", [0,1,2, 3,4,5, 6,7,8]);
+    row(139, zh ? "通信与计算重叠" : "With overlap", [0,1,3, 1,2,4, 2,3,5]);
+    textAt(6, 231, zh ? "D 分发" : "D  Dispatch", red);
+    textAt(125, 231, zh ? "E 专家计算" : "E  Expert computation", ink);
+    textAt(317, 231, zh ? "C 合并" : "C  Combine", red);
+    if (reduceMotion) return;
+    var cursor = el("line", { y1: 30, y2: 198, stroke: ink, "stroke-width": 1.5,
+      "stroke-dasharray": "3 3", opacity: .7 }, svg);
+    var begin;
+    live["fig-moe"] = function (now) {
+      if (!begin) begin = now;
+      var t = Math.min(9, ((now - begin) / 750) % 11);
+      cursor.setAttribute("x1", start + unit * t);
+      cursor.setAttribute("x2", start + unit * t);
+      blocks.forEach(function (b) {
+        b.box.setAttribute("fill-opacity", t < b.slot ? .04 : t < b.slot + 1 ? .38 : .15);
+      });
+    };
+  }
+
+  var FIGS = { "fig-moe": drawMoE, "fig-ring": drawRing, "fig-simplex": drawSimplex, "fig-line": drawLine };
   var revealed = {}, onScreen = {}, rafId = 0;
 
   function strokes(svg) { return svg.querySelectorAll("g:not(.live) path"); }
