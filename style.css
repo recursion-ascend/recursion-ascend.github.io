@@ -398,3 +398,10 @@ html[data-lang="zh"] .motto { font: 23px/1.5 var(--hand-zh); }
   .work-pair #fig-ring { width: 200px; }
   .work-pair #fig-moe { max-width: 380px; }
 }
+
+/* Long technical notes */
+.toc-side { max-height: calc(100vh - 40px); overflow-y: auto; }
+.article-title, .prose { overflow-wrap: anywhere; }
+.paper-diagram { display: block; background: #fff; padding: 10px; }
+.paper-diagram img { display: block; margin: auto; max-height: 640px; width: 100%; object-fit: contain; }
+.prose p:has(.paper-diagram) + p { text-align: center; font-size: 15px; color: var(--ink-2); }

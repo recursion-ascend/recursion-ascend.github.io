@@ -1,0 +1,1000 @@
+## 1. Introduction
+
+随着 GPU 在大规模 AI 训练和 HPC 中的应用不断深入，GPU 之间的数据交换正在从传统的 CPU 主导式通信逐渐转向 GPU-Initiated Communication。
+
+在传统通信模型中，CPU 通常负责发起通信、管理数据传输以及协调通信完成。GPU 主要承担计算任务，通信与计算之间存在相对明确的职责划分。
+
+然而，在现代 GPU 通信系统中，这种边界正在发生变化。
+
+GPU 可以通过通信库直接发起远端内存访问，通过 RDMA 网络与其他 GPU 交换数据，也可以利用通信引擎实现通信与计算的重叠。
+
+与此同时，NIC DMA、GPU Memory、CUDA Execution Model 和 GPU Cache Hierarchy 之间的交互，使数据传输与内存访问之间的关系变得更加复杂。
+
+例如，考虑两个 GPU 之间的远端内存写入。
+
+GPU A 执行：
+
+```cpp
+put(remote_data, local_data, size);
+signal(remote_flag, 1);
+```
+
+GPU B 执行：
+
+```cpp
+wait(remote_flag, 1);
+consume(remote_data);
+```
+
+从程序逻辑来看，GPU A 希望先完成数据写入，再更新同步标志。GPU B 观察到标志更新之后，开始读取远端数据。
+
+这个过程看起来非常简单，但实际上涉及三个不同的问题。
+
+首先，数据写入和标志更新之间是否存在明确的先后关系？
+
+其次，远端写操作在什么条件下才算真正完成？
+
+最后，当 GPU B 观察到同步标志时，是否一定能够读取到 GPU A 写入的最新数据？
+
+这三个问题分别对应：
+
+- Ordering：操作之间的顺序约束。
+- Completion：操作达到规定完成条件的状态。
+- Visibility：操作产生的数据更新对观察主体的可见性。
+
+它们构成了 GPU 通信系统内存语义的三个基础维度。
+
+本文尝试建立一个统一的形式化模型，解释三种语义的定义、相互关系及其在 GPU-Initiated Communication 中的作用，并结合 NVSHMEM、CUDA Memory Model 和 GPUDirect RDMA 讨论具体实现。
+
+本文的核心观点是：
+
+**Ordering、Completion 和 Visibility 是三个相互独立但存在约束关系的语义维度。它们不能被简单地理解为通信过程中的三个连续阶段，也不能相互替代。**
+
+### 1.1 GPU 通信系统的整体架构
+
+首先，从系统架构角度理解 GPU 通信涉及的不同执行主体。
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig1.svg"><img src="posts/gpu-memory-semantics/fig1.svg" alt="GPU Communication Architecture"></a>
+
+**Figure 1. GPU Communication Architecture**
+
+GPU 通信涉及多个独立执行主体和内存访问路径。GPU Kernel 可以发起通信操作，通信引擎负责执行数据传输，而 NIC 通过 RDMA 访问远端 GPU Memory。
+
+需要注意，图中 Communication Engine 是一个逻辑抽象，不代表所有 GPU 通信系统都具有完全相同的硬件模块划分。
+
+数据传输与 GPU 内存访问之间需要明确的同步和可见性保证。
+
+---
+
+## 2. Ordering：通信操作之间的顺序关系
+
+### 2.1 为什么需要 Ordering？
+
+GPU 通信系统通常具有高度异步的执行特征。
+
+当 GPU 发起多个通信操作时，这些操作可能经过不同的通信队列、网络路径和硬件执行单元。
+
+因此，程序中的发起顺序并不必然等于远端观察到的顺序。
+
+考虑两个远端写操作：
+
+$$
+W_1=put(R_1,v_1)
+$$
+
+$$
+W_2=put(R_2,v_2)
+$$
+
+GPU A 按照程序顺序执行：
+
+$$
+Issue(W_1)<Issue(W_2)
+$$
+
+这只说明 W1 比 W2 更早被发起。
+
+但它并不自动保证：
+
+$$
+Complete(W_1)<Complete(W_2)
+$$
+
+也不自动保证：
+
+$$
+Visible(W_1)<Visible(W_2)
+$$
+
+如果底层通信系统允许操作并发执行，那么 W2 完全可能先于 W1 到达远端。
+
+对于没有数据依赖的独立通信操作，这种行为通常是允许的。
+
+但是，如果 W1 和 W2 存在逻辑依赖，就必须建立明确的顺序约束。
+
+### 2.2 Ordering 的形式化定义
+
+定义系统中的操作集合：
+
+$$
+\mathcal{O}=\{O_1,O_2,\ldots,O_n\}
+$$
+
+定义一个关系：
+
+$$
+\preceq_O\subseteq\mathcal{O}\times\mathcal{O}
+$$
+
+如果：
+
+$$
+O_i\preceq_O O_j
+$$
+
+表示系统保证 Oi 在规定的 Ordering 语义下不晚于 Oj。
+
+该关系满足偏序关系的基本性质。
+
+自反性：
+
+$$
+O_i\preceq_O O_i
+$$
+
+反对称性：
+
+$$
+O_i\preceq_O O_j
+\land
+O_j\preceq_O O_i
+\Rightarrow O_i=O_j
+$$
+
+传递性：
+
+$$
+O_i\preceq_O O_j
+\land
+O_j\preceq_O O_k
+\Rightarrow O_i\preceq_O O_k
+$$
+
+采用偏序而不是全序，是因为 GPU 通信系统不需要对所有操作建立统一的全局顺序。
+
+例如：
+
+$$
+W_1\prec_O W_2
+$$
+
+但：
+
+$$
+W_3\parallel W_1
+$$
+
+其中 $\parallel$ 表示两个操作之间没有规定的先后关系。
+
+这意味着系统可以在保证必要顺序的同时，保留其他通信操作的并发执行能力。
+
+### 2.3 Happens-Before 关系
+
+为了描述跨线程、跨 GPU 的操作顺序，可以进一步引入 Happens-Before 关系。
+
+定义：
+
+$$
+HB\subseteq\mathcal{E}\times\mathcal{E}
+$$
+
+其中 $\mathcal{E}$ 表示系统中的事件集合。
+
+如果：
+
+$$
+e_i\ HB\ e_j
+$$
+
+则表示事件 $e_i$ 在逻辑上先于事件 $e_j$。
+
+Happens-Before 可以由多种关系组合建立，例如 GPU 线程中的程序顺序、显式同步操作、Release/Acquire 同步以及通信 API 提供的顺序保证。
+
+但需要注意：
+
+程序顺序并不自动意味着所有异步通信操作都具有远端顺序保证。
+
+必须由具体的内存模型或通信 API 定义这种关系。
+
+因此，Ordering 的本质是：
+
+**定义哪些操作之间必须存在可观察的先后关系，以及这种关系适用于什么执行主体和通信范围。**
+
+### 2.4 程序顺序与远端执行顺序
+
+下面通过一个时序图说明这一问题。
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig2.svg"><img src="posts/gpu-memory-semantics/fig2.svg" alt="Program Order vs. Remote Observation Order"></a>
+
+**Figure 2. Program Order vs. Remote Observation Order**
+
+GPU A 按照程序顺序发起 W1 和 W2，但通信引擎和网络可能并发处理两个操作。
+
+如果 API 没有提供相应的 Ordering 保证，远端观察到的更新顺序可能与程序发起顺序不同。
+
+因此，需要严格区分：
+
+$$
+Issue(W_1)<Issue(W_2)
+$$
+
+$$
+Complete(W_1)<Complete(W_2)
+$$
+
+$$
+Visible(W_1)<Visible(W_2)
+$$
+
+它们不是等价关系。
+
+---
+
+## 3. Completion：通信操作何时真正完成？
+
+### 3.1 Issue 不等于 Completion
+
+在 GPU 通信系统中，通信操作通常是异步执行的。
+
+当 GPU 发起一个远端写操作：
+
+$$
+W=put(R,v)
+$$
+
+API 返回可能仅仅意味着操作已经被提交到通信引擎。
+
+此时：
+
+$$
+Issued(W)=true
+$$
+
+但不一定意味着：
+
+$$
+Completed(W)=true
+$$
+
+操作可能仍然处于传输队列中，也可能正在通过 NIC、PCIe 或其他互联传输数据。
+
+因此，必须明确区分操作发起与操作完成。
+
+### 3.2 Local Completion 与 Remote Completion
+
+对于远端写操作，至少需要区分两个重要概念。
+
+**Local Completion**
+
+表示本地执行主体已经满足该操作的本地完成条件。
+
+例如，通信系统已经不再依赖本地源缓冲区，或者相关本地资源已经可以按照 API 规定安全复用。
+
+**Remote Completion**
+
+表示远端已经满足该操作所定义的远端完成条件。
+
+对于远端写操作，这通常涉及数据已经被交付到远端目标内存，但具体保证必须以 API 的定义为准。
+
+两者之间存在重要区别：
+
+$$
+LocalCompletion(W)
+\not\Rightarrow
+RemoteCompletion(W)
+$$
+
+本地源缓冲区可以已经安全复用，但远端数据可能尚未达到 API 所定义的完成状态。
+
+反过来，也不能仅凭某个远端完成通知，就推断所有本地资源都可以复用。具体资源生命周期仍然取决于 API 合同。
+
+### 3.3 Operation Completion
+
+为了统一描述不同 API，可以进一步定义 Operation Completion。
+
+设：
+
+$$
+OC(W)
+$$
+
+表示操作 W 达到其 API 规定的完整完成条件。
+
+对于不同操作，这个条件可能不同。
+
+例如：
+
+对于 Put 操作，可能要求远端数据已经完成交付。
+
+对于 Get 操作，可能要求本地目标缓冲区已经包含获取的数据。
+
+对于 Atomic 操作，可能要求原子更新已经按照规定的作用域完成。
+
+因此，Operation Completion 不应被理解为一个独立于 Local Completion 和 Remote Completion 的固定硬件阶段。
+
+它是一个需要结合具体操作类型和 API 语义定义的完成谓词。
+
+可以写为：
+
+$$
+OC(W)=\Phi_W(LC(W),RC(W),D(W))
+$$
+
+其中：
+
+- $LC(W)$：Local Completion。
+- $RC(W)$：Remote Completion。
+- $D(W)$：该操作特有的完成条件。
+- $\Phi_W$：由 API 定义的完成条件组合。
+
+### 3.4 Completion 的作用域
+
+Completion 还需要明确作用域。
+
+例如，一个操作可能在以下层次完成：
+
+$$
+C_{thread}
+$$
+
+$$
+C_{device}
+$$
+
+$$
+C_{communication}
+$$
+
+$$
+C_{remote}
+$$
+
+这些符号是分析模型中的抽象作用域，不代表所有 GPU 通信 API 都定义了对应的标准完成级别。
+
+不同作用域意味着不同的完成保证。
+
+例如，GPU 线程观察到某个操作已经提交，不代表整个 GPU 的相关通信操作已经完成。
+
+类似地，本地通信引擎报告操作完成，也不能在没有额外定义的情况下直接推断所有远端观察主体都已经能够读取最新数据。
+
+因此：
+
+**Completion 必须与操作类型、完成条件以及完成作用域绑定。**
+
+### 3.5 Completion 的执行过程
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig3.svg"><img src="posts/gpu-memory-semantics/fig3.svg" alt="Local Completion and Remote Completion"></a>
+
+**Figure 3. Local Completion and Remote Completion**
+
+Local Completion 和 Remote Completion 描述不同的完成条件。
+
+对于异步通信操作，本地源缓冲区可能已经满足安全复用条件，但远端目标内存尚未达到 API 定义的完成状态。
+
+注意：这是一个概念性执行模型，不代表所有通信 API 都采用这一固定的硬件执行顺序。
+
+---
+
+## 4. Visibility：内存更新何时能够被观察？
+
+### 4.1 数据传输完成不等于数据可见
+
+Visibility 是 GPU 通信内存语义中尤其重要的一个维度。
+
+考虑一个远端写操作：
+
+$$
+W=put(R,v)
+$$
+
+假设 NIC 已经完成对 GPU 显存的 DMA 写入。
+
+这是否意味着正在运行的 GPU Kernel 一定能够读取到最新值？
+
+不能直接得出这个结论。
+
+原因在于，GPU 通信系统中存在多条不同的内存访问路径。
+
+GPU Kernel 可以通过 GPU Load/Store 访问显存。
+
+NIC 可以通过 PCIe DMA 路径访问 GPU 显存。
+
+CPU 可以通过 CUDA Runtime 或 Driver API 管理 GPU 内存。
+
+这些访问路径可能具有不同的排序和可见性规则。
+
+特别是在 GPU 和 NIC 并发访问同一内存区域时，必须明确不同观察主体之间的数据一致性条件。
+
+### 4.2 Visibility 的形式化定义
+
+定义：
+
+$$
+W(R,v)
+$$
+
+表示向内存区域 R 写入值 v。
+
+定义观察主体集合：
+
+$$
+\mathcal{Q}=\{GPU,CPU,NIC,\ldots\}
+$$
+
+对于任意观察主体：
+
+$$
+Q\in\mathcal{Q}
+$$
+
+定义：
+
+$$
+V(W,Q)
+$$
+
+表示写操作 W 的效果已经对观察主体 Q 按照内存模型的规定可见。
+
+这里的 Visibility 具有明确的观察者作用域。
+
+例如：
+
+$$
+V(W,GPU_0)
+$$
+
+不必然意味着：
+
+$$
+V(W,GPU_1)
+$$
+
+同样：
+
+$$
+V(W,NIC)
+$$
+
+也不必然意味着：
+
+$$
+V(W,GPU)
+$$
+
+因此，讨论 Visibility 时必须明确三个问题：
+
+数据对谁可见？
+
+通过什么访问路径可见？
+
+需要满足什么同步条件？
+
+### 4.3 Visibility 与 Cache Coherence
+
+在传统 CPU 一致性内存模型中，Cache Coherence 为不同处理器核心观察共享内存提供了一定的基础保证。
+
+但不能直接将 CPU Cache Coherence 的假设套用到 GPU、NIC 和 GPU Memory 之间。
+
+特别是在 GPUDirect RDMA 中，NIC 可以直接访问 GPU 显存，而这种访问路径并不意味着 NIC DMA 自动参与 GPU 内部的所有一致性和排序机制。
+
+NVIDIA 的 GPUDirect RDMA 文档专门讨论了第三方设备 DMA 与 GPU Relaxed Memory Model 之间的交互，并明确指出，仅仅完成 PCIe 事务，并不足以保证并发运行的 GPU Kernel 按预期观察到这些更新。
+
+因此，GPU Memory Visibility 必须结合具体硬件、驱动和同步 API 分析。
+
+### 4.4 Visibility 与 Synchronization
+
+Visibility 通常需要通过明确的同步机制建立。
+
+例如：
+
+$$
+W\rightarrow Sync\rightarrow Read
+$$
+
+其中 Sync 表示建立数据可见性所需的同步操作。
+
+需要注意，Sync 并不一定是一个单独的 Cache Flush 指令。
+
+它可能是 CUDA Stream Synchronization、Kernel Launch、Memory Fence、通信库同步操作，或者多个机制的组合。
+
+具体实现取决于内存访问路径和 API 定义。
+
+因此，Visibility 的核心不是简单地要求数据已经写入物理内存，而是要求观察主体按照内存模型的规则能够正确读取到该更新。
+
+### 4.5 不同观察主体的可见性
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig4.svg"><img src="posts/gpu-memory-semantics/fig4.svg" alt="Observer-Dependent Memory Visibility"></a>
+
+**Figure 4. Observer-Dependent Memory Visibility**
+
+GPU Memory 可以通过不同访问路径被 GPU、CPU 和 NIC 访问。
+
+不同观察主体具有不同的内存访问和同步条件。因此，Visibility 应当明确指定观察主体，而不能被理解为一个无作用域的全局属性。
+
+形式化表示：
+
+$$
+V(W,Q)
+$$
+
+其中 Q 表示具体的观察主体。
+
+---
+
+## 5. Unified Semantic Model：统一形式化模型
+
+前面分别定义了 Ordering、Completion 和 Visibility。
+
+现在可以建立一个统一模型。
+
+### 5.1 定义操作事件
+
+对于任意通信操作 O，定义事件集合：
+
+$$
+E(O)=\{I_O,T_O,A_O,C_O,V_O\}
+$$
+
+其中：
+
+| 符号 | 含义 |
+|---|---|
+| $I_O$ | Issue：操作发起 |
+| $T_O$ | Transfer：数据传输 |
+| $A_O$ | Apply：目标端更新生效 |
+| $C_O$ | Completion：达到规定完成条件 |
+| $V_O$ | Visibility：对指定观察主体可见 |
+
+需要强调，这些事件属于逻辑抽象，不要求底层硬件按照严格串行顺序执行。
+
+例如，多个 DMA 操作可以并发执行。
+
+一个操作的不同阶段也可能重叠。
+
+模型的目标是描述系统必须满足的语义约束，而不是复现具体硬件流水线。
+
+### 5.2 定义三个语义关系
+
+首先，定义 Ordering：
+
+$$
+\mathcal{R}_O\subseteq E\times E
+$$
+
+它描述事件之间的顺序约束。
+
+其次，定义 Completion：
+
+$$
+C(O,s)
+$$
+
+表示操作 O 在作用域 s 下已经完成。
+
+最后，定义 Visibility：
+
+$$
+V(W,Q)
+$$
+
+表示写操作 W 对观察主体 Q 已经可见。
+
+于是，一个 GPU 通信操作可以通过三个维度描述：
+
+$$
+M(O)=
+\left(
+\mathcal{R}_O,
+C(O,s),
+V(O,Q)
+\right)
+$$
+
+这里的三个维度不是三个依次执行的阶段，而是描述同一个操作及其与其他操作之间关系的不同属性。
+
+### 5.3 三种语义之间的关系
+
+一个关键问题是：
+
+Ordering、Completion 和 Visibility 是否可以相互推导？
+
+一般情况下，答案是否定的。
+
+首先：
+
+$$
+Ordering\not\Rightarrow Completion
+$$
+
+两个操作可以具有明确的顺序约束，但它们仍然可能处于执行过程中。
+
+其次：
+
+$$
+Completion\not\Rightarrow Visibility
+$$
+
+一个操作达到某个完成条件，并不自动意味着所有观察主体都能够读取到更新。
+
+尤其需要注意，如果某个 API 将 Remote Completion 明确定义为对特定观察主体的数据可见，那么在该 API 的作用域内，这种关系当然可以成立。
+
+因此，这里否定的是一般性推导，而不是具体 API 可以提供的复合保证。
+
+最后：
+
+$$
+Visibility\not\Rightarrow Ordering
+$$
+
+一个数据更新已经对某个观察主体可见，并不意味着其他独立操作之间已经建立了规定的先后关系。
+
+因此：
+
+$$
+\boxed{
+Ordering\neq Completion\neq Visibility
+}
+$$
+
+这也是整个形式化模型最重要的出发点。
+
+### 5.4 三种语义的统一视图
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig5.svg"><img src="posts/gpu-memory-semantics/fig5.svg" alt="Unified GPU Communication Memory Semantics"></a>
+
+**Figure 5. Unified GPU Communication Memory Semantics**
+
+Ordering、Completion 和 Visibility 是三个独立但相互关联的语义维度。
+
+具体通信 API 可以同时提供多个维度的保证，但它们在形式化定义上不能相互替代。
+
+---
+
+## 6. Synchronization Primitives：同步原语如何实现这些语义？
+
+理解三个基础语义之后，就可以重新分析 GPU 通信系统中的同步原语。
+
+这里需要区分两个层次：
+
+抽象语义描述一个原语提供什么保证。
+
+API 规范描述某个具体原语实际提供什么保证。
+
+不能仅凭原语名称推断其语义。
+
+### 6.1 Fence：Ordering
+
+Fence 通常用于建立内存操作之间的顺序约束。
+
+抽象表示：
+
+$$
+Fence(W_1,W_2)
+\Rightarrow
+W_1\prec_O W_2
+$$
+
+但 Fence 是否等待通信完成，是否保证远端数据已经可见，需要根据具体 API 定义。
+
+例如，NVSHMEM 的 Fence 提供特定范围内的点对点通信顺序保证。
+
+它不能简单等同于 Quiet。
+
+### 6.2 Quiet：Completion 与 Ordering
+
+NVSHMEM 中的 Quiet 用于完成调用 PE 之前发起的相关通信操作。
+
+与 Fence 相比，Quiet 提供更强的保证。
+
+它不仅涉及通信操作完成，也涉及更广范围的 Ordering 保证。
+
+因此，Quiet 是一个很好的例子，说明具体 API 可以同时覆盖多个语义维度。
+
+但不能据此认为所有系统中的 Quiet 或 Drain 都具有相同的语义。
+
+### 6.3 Signal/Wait：跨执行主体同步
+
+Signal/Wait 可以构建生产者—消费者通信协议。
+
+生产者：
+
+$$
+W_1,W_2,\ldots,W_n
+$$
+
+然后：
+
+$$
+Signal(F)
+$$
+
+消费者：
+
+$$
+Wait(F)
+$$
+
+然后：
+
+$$
+Read(R)
+$$
+
+一个正确的发布—获取协议应当保证：
+
+$$
+W_i
+\ HB
+Signal
+\ HB
+Wait
+\ HB
+Read
+$$
+
+这样，生产者在 Signal 之前完成发布的数据，才能通过同步关系传递给消费者。
+
+从内存模型角度看，这与 Release/Acquire 语义密切相关。
+
+Release 用于发布之前的操作。
+
+Acquire 用于在观察到发布事件后，建立后续读取的同步约束。
+
+但是，Signal/Wait 是否具备完整的 Release/Acquire 保证，仍然需要查看具体通信 API 的定义。
+
+例如，NVSHMEM 的 Put-with-Signal 对数据写入和 Signal 更新之间的顺序有明确规定；Signal Wait 也对返回条件有相应的完成要求。
+
+这些保证应当作为具体 API 的语义实例，而不是直接推广到所有 GPU 通信系统。
+
+### 6.4 同步原语的执行关系
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig6.svg"><img src="posts/gpu-memory-semantics/fig6.svg" alt="Synchronization Primitives and Producer-Consumer Ordering"></a>
+
+**Figure 6. Synchronization Primitives and Producer-Consumer Ordering**
+
+Fence、Quiet 和 Signal/Wait 在通信系统中承担不同的同步职责。
+
+Fence 主要涉及操作顺序，Quiet 涉及相关通信操作的完成，而 Signal/Wait 可以建立跨执行主体的同步关系。
+
+具体保证取决于 API 定义。
+
+---
+
+## 7. GPU-Initiated Communication：GPU 直接发起通信
+
+GPU-Initiated Communication 改变了传统通信系统中的执行主体。
+
+在传统模型中：
+
+$$
+CPU
+\rightarrow
+Communication\ API
+\rightarrow
+NIC
+\rightarrow
+Remote\ GPU
+$$
+
+而在 GPU-Initiated Communication 中，GPU 可以直接参与通信操作的发起和管理：
+
+$$
+GPU
+\rightarrow
+Communication\ Engine
+\rightarrow
+Network
+\rightarrow
+Remote\ GPU
+$$
+
+这一变化不仅减少了 CPU 参与，也使 GPU 内存模型与通信内存模型之间的关系变得更加重要。
+
+### 7.1 执行主体变化带来的问题
+
+当 CPU 发起通信时，CPU 可以通过驱动和 Runtime API 管理通信操作。
+
+但当 GPU 自己发起通信时，必须明确：
+
+GPU 发起的操作与普通 GPU Load/Store 之间具有怎样的 Ordering？
+
+GPU 发起通信后，何时可以认为通信操作完成？
+
+远端 GPU 何时能够安全地读取通信数据？
+
+通信引擎和 GPU Kernel 之间如何建立同步关系？
+
+这些问题不能仅通过网络传输协议解决。
+
+它们需要 GPU Execution Model、Communication API 和 Memory Model 共同提供保证。
+
+### 7.2 GPU-Initiated Communication 的抽象执行模型
+
+可以将一个 GPU 发起的通信操作抽象为：
+
+$$
+GPU\ Thread
+\rightarrow
+Issue
+\rightarrow
+Communication\ Engine
+\rightarrow
+Remote\ Apply
+\rightarrow
+Completion
+$$
+
+与此同时，远端 GPU 执行：
+
+$$
+Wait
+\rightarrow
+Read
+\rightarrow
+Compute
+$$
+
+为了保证正确性，需要建立跨设备的同步关系。
+
+这意味着 GPU-Initiated Communication 不只是一个通信发起路径的优化问题。
+
+它实际上涉及执行主体之间的内存语义协同。
+
+---
+
+## 8. RDMA and GPU Memory：NIC DMA 与 GPU 内存可见性
+
+GPUDirect RDMA 是研究 GPU 通信内存语义的重要实例。
+
+它允许第三方 PCIe 设备，例如 NIC，直接访问 GPU 显存，从而减少传统 CPU 中转和数据复制。
+
+但直接访问 GPU 显存，并不意味着 NIC DMA 自动获得了与 GPU Kernel 相同的内存一致性保证。
+
+### 8.1 独立的数据访问路径
+
+考虑：
+
+$$
+NIC\xrightarrow{DMA}GPU\ Memory
+$$
+
+与此同时：
+
+$$
+GPU\ Kernel\xrightarrow{Load}GPU\ Memory
+$$
+
+两个执行主体访问同一块 GPU 显存。
+
+即使 NIC 已经完成了 PCIe 写事务，也不能直接推断正在运行的 GPU Kernel 已经能够正确观察到全部更新。
+
+NVIDIA GPUDirect RDMA 文档对此有明确说明。
+
+第三方设备发起的 DMA 操作与 GPU Kernel 并发访问同一内存时，可能出现旧数据、部分更新或观察顺序不符合预期等情况。
+
+文档指出，需要通过适当的 CUDA 工作提交或同步 API 建立所需的内存顺序。
+
+### 8.2 CUDA Synchronization 的作用
+
+CUDA Memory Model 采用弱顺序模型。
+
+因此，GPU 线程之间、CPU 与 GPU 之间的内存访问顺序，需要通过适当的同步机制建立。
+
+例如：
+
+$$
+GPU\ Write
+\rightarrow
+Memory\ Synchronization
+\rightarrow
+GPU\ Read
+$$
+
+对于涉及 GPUDirect RDMA 的场景，还需要考虑 NIC DMA 与 CUDA API 之间的协调。
+
+这说明 GPU Memory Visibility 不是简单的 DMA 完成问题，而是一个跨设备内存访问和同步问题。
+
+### 8.3 一个重要区别
+
+需要明确：
+
+$$
+NIC\ DMA\ Completion
+\neq
+GPU\ Memory\ Visibility
+$$
+
+这里表达的是一般情况下不能仅凭 NIC 的 DMA Completion 推断 GPU Kernel 已经能够观察到数据。
+
+如果具体平台和同步 API 提供了相应的可见性保证，那么可以在满足这些条件后建立推论。
+
+因此，分析 GPUDirect RDMA 时，必须分别研究：
+
+NIC 何时完成 DMA？
+
+CUDA 执行模型何时允许 GPU Kernel 观察这些更新？
+
+CPU 发起的 CUDA Synchronization 在其中承担什么作用？
+
+这三个问题对应不同的系统层次。
+
+### 8.4 GPUDirect RDMA 的内存访问路径
+
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig7.svg"><img src="posts/gpu-memory-semantics/fig7.svg" alt="GPUDirect RDMA and GPU Memory Visibility"></a>
+
+**Figure 7. GPUDirect RDMA and GPU Memory Visibility**
+
+GPUDirect RDMA 允许 NIC 直接访问 GPU Memory，但 NIC DMA 与 GPU Kernel 的内存访问属于不同执行路径。
+
+DMA 完成并不自动意味着并发运行的 GPU Kernel 已经能够正确观察到更新。
+
+需要根据 CUDA 和 GPUDirect RDMA 的同步要求建立相应的内存顺序。
+
+---
+
+## 9. Conclusion
+
+GPU 通信系统的发展，使内存语义成为一个越来越重要的系统设计问题。
+
+随着 GPU-Initiated Communication、RDMA 和 GPU Memory Direct Access 的普及，传统的计算与通信边界正在被打破。
+
+GPU、CPU、NIC 和通信引擎可能通过不同的访问路径操作同一块内存。
+
+在这种情况下，仅仅讨论数据是否已经发送，已经不足以描述通信操作的正确性。
+
+我们需要从三个不同的维度理解通信语义。
+
+**Ordering** 描述操作之间的先后约束。
+
+**Completion** 描述操作何时达到规定的完成条件。
+
+**Visibility** 描述操作产生的数据更新何时能够被指定观察主体正确读取。
+
+它们构成了一个统一的 GPU 通信内存语义模型：
+
+$$
+\boxed{
+\mathcal{M}=
+(
+Ordering,
+Completion,
+Visibility
+)
+}
+$$
+
+这个模型可以用于分析不同 GPU 通信 API 的语义保证，也可以用于研究 GPU-Initiated Communication 和 GPUDirect RDMA 中的内存一致性问题。
+
+更重要的是，它为不同 GPU 通信机制提供了一套统一的语义分析框架。
+
+未来 GPU 通信系统的研究，不应该只关注通信带宽和延迟，还需要进一步回答：
+
+通信操作之间究竟具有什么顺序保证？
+
+通信完成究竟意味着什么？
+
+远端数据何时真正对 GPU 可见？
+
+这些问题决定了 GPU 通信系统能否在保持高并发和高性能的同时，提供明确的内存语义保证。
+
+**通信性能决定数据能够多快到达，而内存语义决定数据到达之后，系统能否正确地使用它。**
+
+---
+
+## References
+
+1. NVIDIA, *CUDA C++ Programming Guide*, CUDA Memory Model and Memory Fence Functions.
+2. NVIDIA, *NVSHMEM Programming Guide*, Fence, Quiet, Signal and Wait Operations.
+3. NVIDIA, *GPUDirect RDMA Documentation*, Synchronization and Memory Ordering.
+4. ISO/IEC 14882, *Programming Languages — C++*, Memory Model and Synchronization.
+5. OpenSHMEM Specification, *OpenSHMEM Application Programming Interface*.

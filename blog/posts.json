@@ -1,11 +1,15 @@
 [
   {
-    "slug": "ring-allreduce",
-    "title": "Ring AllReduce: A Communication Cost Analysis",
-    "title_zh": "环形 AllReduce 的通信代价分析",
-    "date": "2026-12-19",
-    "tags": ["HPC", "AllReduce"],
-    "summary": "Trace one chunk around the ring to see how message size and latency shape communication time.",
-    "summary_zh": "跟着一块数据绕环一周，看看消息大小和延迟如何影响通信时间。"
+    "slug": "gpu-memory-semantics",
+    "title": "Ordering, Completion, and Visibility in GPU Communication (中文)",
+    "title_zh": "Ordering、Completion、Visibility：GPU 通信系统中的形式化内存语义模型",
+    "date": "2026-12-21",
+    "tags": [
+      "GPU",
+      "NVSHMEM",
+      "RDMA"
+    ],
+    "summary": "When a GPU sees a ready flag, can it safely read the data? A formal model of ordering, completion, and visibility. Written in Chinese.",
+    "summary_zh": "GPU 看到就绪标志后，能否安全读取数据？从一次远端写入出发，区分操作顺序、完成条件与内存可见性。"
   }
 ]
