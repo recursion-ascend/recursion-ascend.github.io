@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 528 424" width="528" height="424" font-family="Arial, PingFang SC, sans-serif" fill="#1f2a44">
+<rect x="4" y="6" width="520" height="99" rx="10" fill="#e7eef5"/>
+<text x="22" y="38" font-size="23" fill="#1f2a44" font-weight="600">ℰ   一次交接中的事件</text>
+<text x="22" y="65" font-size="19" fill="#1f2a44" font-weight="400">GPU A 发起写入 · 数据交付 · 标志更新</text>
+<text x="22" y="91" font-size="19" fill="#1f2a44" font-weight="400">GPU B 等待成功返回 · 读取数据</text>
+<rect x="4" y="120" width="194" height="87" rx="9" fill="#f6e8df"/><path d="M207 164h22m-7 -6l7 6 -7 6" fill="none" stroke="#a64131" stroke-width="2"/>
+<text x="20" y="154" font-size="22" fill="#a64131" font-weight="600">顺序</text>
+<text x="20" y="185" font-size="22" fill="#1f2a44" font-weight="400">ℛ</text>
+<text x="244" y="155" font-size="21" fill="#1f2a44" font-weight="400">标志更新前，数据是否</text>
+<text x="244" y="185" font-size="21" fill="#1f2a44" font-weight="400">必须已经交付？</text>
+<rect x="4" y="222" width="194" height="87" rx="9" fill="#f6e8df"/><path d="M207 266h22m-7 -6l7 6 -7 6" fill="none" stroke="#a64131" stroke-width="2"/>
+<text x="20" y="256" font-size="22" fill="#a64131" font-weight="600">完成</text>
+<text x="20" y="287" font-size="22" fill="#1f2a44" font-weight="400">C(O, s, τ)</text>
+<text x="244" y="257" font-size="21" fill="#1f2a44" font-weight="400">A 能否复用</text>
+<text x="244" y="287" font-size="21" fill="#1f2a44" font-weight="400">源缓冲区？</text>
+<rect x="4" y="324" width="194" height="87" rx="9" fill="#f6e8df"/><path d="M207 368h22m-7 -6l7 6 -7 6" fill="none" stroke="#a64131" stroke-width="2"/>
+<text x="20" y="358" font-size="22" fill="#a64131" font-weight="600">可见性</text>
+<text x="20" y="389" font-size="22" fill="#1f2a44" font-weight="400">V(W, Q, τ)</text>
+<text x="244" y="359" font-size="21" fill="#1f2a44" font-weight="400">B 能否读到</text>
+<text x="244" y="389" font-size="21" fill="#1f2a44" font-weight="400">这批新数据？</text>
+</svg>

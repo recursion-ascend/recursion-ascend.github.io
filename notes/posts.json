@@ -1,9 +1,9 @@
 [
   {
     "slug": "gpu-memory-semantics",
-    "title": "Ordering, Completion, and Visibility: A Formal Model of Memory Semantics in GPU Communication",
+    "title": "Ordering, Completion, and Visibility: An Event-Based Framework for GPU Communication",
     "title_zh": "GPU 通信中的内存语义：顺序、完成与可见性",
-    "articleTitle": "Ordering, Completion, and Visibility: A Formal Model of Memory Semantics in GPU Communication",
+    "articleTitle": "Ordering, Completion, and Visibility: An Event-Based Framework for GPU Communication",
     "language": "English",
     "date": "2026-12-21",
     "tags": [
@@ -11,8 +11,8 @@
       "NVSHMEM",
       "RDMA"
     ],
-    "summary": "When a GPU sees a ready flag, can it safely read the data? A formal model of ordering, completion, and visibility.",
-    "summary_zh": "GPU 看到就绪标志后，能否安全读取数据？从一次远端写入出发，区分操作顺序、完成条件与内存可见性。",
+    "summary": "When can the sender reuse its buffer, and when can the receiver read the payload? An event-based framework for reasoning about GPU communication.",
+    "summary_zh": "发送端何时可以复用缓冲区，接收端何时可以读取数据？从一次 GPU 间的数据交接出发，用事件、顺序、完成与可见性分析这两个问题。",
     "articleTitle_zh": "GPU 通信中的内存语义：Ordering、Completion 与 Visibility",
     "language_zh": "中文"
   }

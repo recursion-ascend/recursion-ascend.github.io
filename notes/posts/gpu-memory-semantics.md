@@ -1,4 +1,4 @@
-> **Abstract**　A GPU sees a ready flag. Can it read the payload? We develop an event-based model that separates ordering constraints, completion at a given scope, and visibility to a particular observer. We use it to examine a producer–consumer protocol in NVSHMEM and a host-coordinated GPUDirect RDMA transfer. In both cases, the key step is to identify the guarantee that connects the producer’s write to the consumer’s read.
+> **Abstract**　A GPU sees a ready flag. Can it read the payload? We use an event-based framework that separates ordering constraints, completion at a given scope, and visibility to a particular observer. We apply the framework to a producer–consumer protocol in NVSHMEM and a host-coordinated GPUDirect RDMA transfer. In both cases, the key step is to identify the guarantee that connects the producer’s write to the consumer’s read.
 
 ## 1. Introduction
 
@@ -166,30 +166,32 @@ For our protocol, the critical observer is the GPU thread that reads the payload
 
 ---
 
-## 5. A unified semantic model
+## 5. An event-based semantic framework
 
 ### 5.1 Events and predicates
 
-For a write $W$, the model can include an issue event $I_W$, transfer events, a delivery event $D_W$, and an event $A_W$ at which the target applies the update. We distinguish delivery from application when the interface exposes that distinction.
+For a write $W$, the framework can represent an issue event $I_W$, transfer events, a delivery event $D_W$, and an event $A_W$ at which the target applies the update. We distinguish delivery from application when the interface exposes that distinction.
 
 If an API reports completion, the report is an event. Whether its completion condition holds is a predicate evaluated over the history. Likewise, $V$ describes a guarantee for a read. It does not require the hardware to emit a visibility notification.
 
-### 5.2 The model
+### 5.2 From symbols to communication operations
 
-For fixed operations, scopes, access paths, and admissible histories, write
+To analyze the example in Section 1, start with the events in a single handoff. The framework $\mathcal M$ records those events and three ways to reason about them.
 
 $$
-\boxed{\mathcal M=(\mathcal E,\mathcal R,C,V)}.
+\boxed{\mathcal M=(\mathcal E,\mathcal R,C,V)}
 $$
 
-| Component | Interpretation |
+| Symbol | Meaning in the protocol |
 |---|---|
-| $\mathcal E$ | Logical events relevant to the protocol |
-| $\mathcal R$ | Required order between those events |
-| $C(O,s,\tau)$ | Completion of $O$ at scope $s$ after history $\tau$ |
-| $V(W,Q,\tau)$ | Visibility of $W$ to observer $Q$ after history $\tau$ |
+| $\mathcal E$ | The event set includes A issuing the put, delivery of its payload, the flag update, B’s successful wait, and B’s read. |
+| $\mathcal R$ | The required order includes $D_{W_D}\prec A_{W_F}$ if the protocol guarantees payload delivery before the flag takes effect. |
+| $C(O,s,\tau)$ | For A’s put, has the transfer released the source buffer for reuse? Set $O=W_D$ and $s=s_{\mathrm{src}}$. |
+| $V(W,Q,\tau)$ | Can B’s consuming thread read the value written by A? Set $W=W_D$ and $Q=Q_B$. |
 
-This framework organizes proof obligations. The API and platform determine which histories are admissible. The tuple alone cannot establish the correctness of an implementation.
+Here $O$ is any operation, $W$ is a write, and $s$ selects the completion condition and scope. The observer $Q$ includes the access path. The history prefix $\tau$ tells us how far the execution has progressed. Each predicate evaluates to 1 when its condition holds and 0 otherwise.
+
+The framework tells us which guarantees to check. The API and platform supply the rules that determine admissible executions. The tuple does not specify a complete axiomatic memory model.
 
 ### 5.3 What follows from each guarantee?
 
@@ -203,13 +205,28 @@ $$
 
 **Visibility.** Seeing the payload does not tell B whether unrelated transfers have completed or in what order their updates took effect.
 
-### 5.4 Applying the model to the handoff
+### 5.4 Checking the handoff from GPU A to GPU B
 
-<a class="paper-diagram" href="posts/gpu-memory-semantics/fig5.svg"><img src="posts/gpu-memory-semantics/fig5.svg" alt="Unified GPU Communication Memory Semantics"></a>
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig5.svg"><img src="posts/gpu-memory-semantics/fig5.svg" alt="A single GPU handoff raises three questions about payload order, source reuse, and the consumer’s read."></a>
 
-**Figure 5. Unified GPU Communication Memory Semantics**
+**Figure 5. One handoff, three questions**
 
-Let $Q_B$ be B’s consuming thread and $\tau_R$ the history just before its read. The following checklist separates the producer’s buffer lifetime from the consumer’s right to read.
+Read each row from left to right. The rows share an event set and do not prescribe an execution sequence.
+
+Return to the four calls in Section 1. On GPU A, `put` issues the payload write $W_D$ and `signal` issues the flag update $W_F$. The code gives us issue order. The protocol must also establish delivery before publication.
+
+$$
+I_{W_D}\prec I_{W_F}
+\;\not\Rightarrow\;
+D_{W_D}\prec A_{W_F}
+$$
+
+On GPU B, `wait` must observe this flag update before `consume` reads the payload. Let $\tau_R$ be the history just before that read. At any given history $\tau$, permission for A to reuse its source does not by itself guarantee visibility to B.
+
+$$
+C(W_D,s_{\mathrm{src}},\tau)
+\not\Rightarrow V(W_D,Q_B,\tau)
+$$
 
 | Requirement | Evidence to establish | Failure if missing |
 |---|---|---|
@@ -376,7 +393,7 @@ The opening pseudocode leaves those guarantees unspecified. With a suitable put-
 
 <!-- lang:zh -->
 
-> **摘要**　GPU 看到就绪标志后，能否安全读取数据？本文建立一个基于事件的模型，分别描述操作之间的顺序约束、指定作用域下的完成条件，以及特定观察者能否看到更新。我们用这个模型分析 NVSHMEM 生产者与消费者协议，以及由主机协调的 GPUDirect RDMA 传输，找出从写入到读取之间必需的同步保证。
+> **摘要**　GPU 看到就绪标志后，能否安全读取数据？本文采用基于事件的语义分析框架，分别描述操作之间的顺序约束、指定作用域下的完成条件，以及特定观察者能否看到更新。我们用这一框架分析 NVSHMEM 生产者与消费者协议，以及由主机协调的 GPUDirect RDMA 传输，找出从写入到读取之间必需的同步保证。
 
 ## 1. Introduction
 
@@ -544,30 +561,32 @@ CUDA 内存栅栏在规定作用域内约束发起线程的内存访问顺序。
 
 ---
 
-## 5. 统一语义模型
+## 5. 基于事件的语义分析框架
 
 ### 5.1 事件与谓词
 
-对于写操作 $W$，模型可以包含发起事件 $I_W$、传输事件、交付事件 $D_W$ 和目标端更新生效事件 $A_W$。当接口区分交付与生效时，模型也保留这种差异。
+对于写操作 $W$，框架可以描述发起事件 $I_W$、传输事件、交付事件 $D_W$ 和目标端更新生效事件 $A_W$。当接口区分交付与生效时，分析时也分别记录这两个事件。
 
 如果 API 报告操作完成，这次报告是一个事件。完成条件是否成立，则由执行历史上的谓词描述。同样，$V$ 描述对读取的保证，无须硬件发出单独的可见性通知。
 
-### 5.2 模型定义
+### 5.2 从数学符号到通信操作
 
-给定操作、作用域、访问路径和允许的执行历史，记
+回到第 1 节中 GPU A 向 GPU B 交付数据的例子。框架 $\mathcal M$ 用一个四元组记录这次交接涉及的事件，以及分析这些事件的三个角度。
 
 $$
-\boxed{\mathcal M=(\mathcal E,\mathcal R,C,V)}.
+\boxed{\mathcal M=(\mathcal E,\mathcal R,C,V)}
 $$
 
-| 组成部分 | 含义 |
+| 符号 | 在通信协议中的含义 |
 |---|---|
-| $\mathcal E$ | 与协议相关的逻辑事件 |
-| $\mathcal R$ | 事件间必须满足的顺序 |
-| $C(O,s,\tau)$ | 历史 $\tau$ 下操作 $O$ 在作用域 $s$ 的完成条件 |
-| $V(W,Q,\tau)$ | 历史 $\tau$ 下写入 $W$ 对观察者 $Q$ 的可见性 |
+| $\mathcal E$ | 事件集合，包括 A 发起 put、数据交付、标志更新、B 等待成功返回和 B 读取数据。 |
+| $\mathcal R$ | 若协议保证数据先交付、标志后生效，则顺序关系中包含 $D_{W_D}\prec A_{W_F}$。 |
+| $C(O,s,\tau)$ | 取 $O=W_D$、$s=s_{\mathrm{src}}$，判断 A 的 put 是否已经允许复用源缓冲区。 |
+| $V(W,Q,\tau)$ | 取 $W=W_D$、$Q=Q_B$，判断 B 的消费线程能否读到 A 写入的值。 |
 
-这个框架用于整理需要证明的条件。哪些执行历史合法，仍由 API 与平台决定。仅凭这个四元组无法证明某个实现正确。
+这里，$O$ 表示任意操作，$W$ 表示写操作，$s$ 指定完成条件及其作用域。$Q$ 同时指明观察者及其访问路径，$\tau$ 是截至当前的执行历史前缀。两个谓词在相应条件成立时取 1，否则取 0。
+
+这个框架列出分析协议时需要检查的保证。具体允许哪些执行，取决于 API 和平台的规则。四元组本身并未给出完整的公理化内存模型。
 
 ### 5.3 每项保证可以推出什么？
 
@@ -581,13 +600,28 @@ $$
 
 **可见性。** 即使 B 能看到当前数据，也无法由此判断其他独立传输是否完成，或它们的更新以何种顺序生效。
 
-### 5.4 用模型分析数据交接
+### 5.4 检查从 GPU A 到 GPU B 的数据交接
 
-<a class="paper-diagram" href="posts/gpu-memory-semantics/fig5.svg"><img src="posts/gpu-memory-semantics/fig5.svg" alt="Unified GPU Communication Memory Semantics"></a>
+<a class="paper-diagram" href="posts/gpu-memory-semantics/fig5-zh.svg"><img src="posts/gpu-memory-semantics/fig5-zh.svg" alt="一次 GPU 数据交接中的三个问题：数据与标志的顺序、源缓冲区复用和接收端读取。"></a>
 
-**Figure 5. Unified GPU Communication Memory Semantics**
+**图 5. 一次数据交接，三个判断**
 
-设 $Q_B$ 为 B 上消费数据的线程，$\tau_R$ 为读取前的执行历史。下表分别检查发送端的缓冲区生命周期与接收端的读取条件。
+图中每一行从左向右读。三行共用同一组事件，纵向排列不表示执行先后。
+
+回到第 1 节的四行伪代码。GPU A 通过 `put` 发起数据写入 $W_D$，再通过 `signal` 发起标志更新 $W_F$。从代码可以读出左侧的发起顺序，但要保证右侧的数据先交付、标志后生效，还需要协议提供顺序保证。
+
+$$
+I_{W_D}\prec I_{W_F}
+\;\not\Rightarrow\;
+D_{W_D}\prec A_{W_F}
+$$
+
+在 GPU B 上，`wait` 必须观察到本次标志更新，随后 `consume` 才能读取数据。用 $\tau_R$ 表示读取前的执行历史。对于同一段历史 $\tau$，即使 A 已经可以复用源缓冲区，也不能单凭这一点推断 B 已经能读到新数据。
+
+$$
+C(W_D,s_{\mathrm{src}},\tau)
+\not\Rightarrow V(W_D,Q_B,\tau)
+$$
 
 | 要求 | 需要确认的条件 | 缺失时的风险 |
 |---|---|---|
